@@ -5,6 +5,7 @@ Claude Code skills I use day to day. Each folder under `skills/` is one skill.
 | Skill | What it does |
 |---|---|
 | [`build-board`](skills/build-board/SKILL.md) | Turn a development plan into a live, shared build board on claude.ai. |
+| [`code-review-human`](skills/code-review-human/SKILL.md) | Review a colleague's pull request with you deciding every finding, and get labelled, paste-ready comments to post yourself. |
 | [`explain-with-slides`](skills/explain-with-slides/SKILL.md) | Build a claude.ai slide deck that explains a topic in plain language. |
 | [`explainer-video`](skills/explainer-video/SKILL.md) | Turn an explanatory document into a silent, animated explainer video (MP4). |
 | [`go-crazy`](skills/go-crazy/SKILL.md) | Work one person's tasks on a build board with parallel subagents, rechecking on a timer. |
@@ -41,6 +42,7 @@ Run `git pull` in the clone to update.
 - **Changing a design system needs Python 3.** `vector`, `pebble` and `shadcn-ui` build their `tokens.css` from `tokens.json` with a Python script. Using them as they are needs nothing.
 - **`explainer-video` setup.** Needs Node and Chrome. Run `bash ~/.claude/skills/explainer-video/scripts/setup.sh` once.
 - **Build boards.** Each person whose agent writes to a board needs Contributor or Editor access to that board's artifact.
-- **`go-crazy` and `project-update`** run only when you type `/go-crazy` or `/project-update`. Claude won't start them on its own.
-- **`iso-plain-language` is used by other skills.** `explain-with-slides`, `explainer-video`, `project-update` and `update-skills-repo` load it, so install it with them.
+- **`go-crazy`, `project-update` and `code-review-human`** run only when you type `/go-crazy`, `/project-update` or `/code-review-human`. Claude won't start them on its own.
+- **`iso-plain-language` is used by other skills.** `code-review-human`, `explain-with-slides`, `explainer-video`, `project-update` and `update-skills-repo` load it, so install it with them.
+- **`code-review-human` setup.** It needs the `gh` CLI signed in, and Matt Pocock's `code-review` skill (`npx skills add mattpocock/skills`), which it calls for the standards and spec checks. Write your team's facts to `~/.claude/code-review-profile.md`: where your team docs live, your ticket key format, your risk tiers and which one gets the light review, your release branches, and any test caveats. Without that file, the skill asks for each fact when it needs it. It saves each review to `~/.claude/pr-reviews/`.
 - **`update-skills-repo` publishes to your own account.** It needs the `gh` CLI signed in and Python 3. It keeps its clone at `~/dev/skills` and pushes to `github.com/<your account>/skills`, creating that public repo on the first run. It never publishes skills you installed from other people's repos. To keep one of your own skills private, put an empty file named `.private` in its folder.
