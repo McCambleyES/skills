@@ -1,7 +1,7 @@
 ---
-name: code-review-human
+name: human-code-review
 description: Review one pull request with the reviewer in the loop. The agent reads and analyzes the PR, the reviewer decides every finding and the verdict, and the skill ends with labelled, paste-ready text for the reviewer to post on GitHub themselves.
-argument-hint: "[--learn | --eli5] <PR number or URL>"
+argument-hint: "[--learn | --eli5] [--go] <PR number or URL>"
 disable-model-invocation: true
 ---
 
@@ -20,6 +20,14 @@ The arguments are `$ARGUMENTS`: a PR and, optionally, a flag. One PR per session
 
 - `--learn` or `--eli5` anywhere: **learn mode**. Read `LEARN.md` in this skill's folder now, and add its primer and
   notes at the steps it names. Strip the flag; the rest is the PR.
+- `--go` anywhere: **go mode**, a faster pass. Strip the flag; the rest is the PR. It changes three steps and can
+  combine with `--learn`:
+  - Step 2: give the briefing, then carry on without waiting, as if the reviewer had answered "go". The reviewer's
+    concerns list is "go". A matching twin still stops for the reviewer's yes.
+  - Step 3: tell every subagent to report only `[blocking]` and `[should fix]` findings, and a `[question]` only when
+    its answer could make it `[blocking]`. Skip the smell baseline.
+  - Step 5: show only those findings. Leave out the optional list; list the rest under "not posted" in step 7 by
+    count only. Every other ⏸ (the walkthrough decisions and the verdict) still waits for the reviewer.
 - Empty: ask the reviewer which PR.
 - More than one PR: ask which one to review now. The others get their own sessions.
 - A number: the repo is the git repo in the working directory. A URL names its own repo.
