@@ -1,6 +1,6 @@
 # Slide patterns
 
-Each pattern is one slide file, `project/slides/<id>.html`, using the classes in `assets/deck.css`. Copy the markup, swap in the content and keep the class names. The text below is example content from past decks; replace all of it.
+Each pattern is one slide file, `project/slides/<id>.html`, using the classes in the deck's stylesheet (`assets/deck.css` for Linearesque, `assets/deck-minimal.css` for Minimal; both define the same classes). Copy the markup, swap in the content and keep the class names. The text below is example content from past decks; replace all of it.
 
 Pick the pattern by the content's shape:
 
@@ -25,7 +25,7 @@ Shared rules:
 - Content slides start with a `.head` block (eyebrow, then the `h2` question), so the heading never moves between slides.
 - Add `class="in" style="--i:N"` to the blocks that should rise in, counting up from 1 in reading order.
 - For a slide footer, add `has-foot` to the section and end it with `<div class="foot"><p class="meta">Deck title</p><p class="pn"></p></div>`. Use footers on every content slide or on none.
-- Icons are `<x-icon name="...">` inside a `.tile` with a tone class (`t-blue`, `t-violet`, `t-amber`, `t-green`, `t-teal`, `t-pink`, `t-orange`, `t-red`, `t-indigo`, `t-grey`). Give each object type one tone and keep it for the whole deck. Names that rendered in past decks: `Globe`, `Code`, `Database`, `Clock`, `Warning`.
+- Icons are `<x-icon name="...">` inside a `.tile` with a tone class (`t-blue`, `t-violet`, `t-amber`, `t-green`, `t-teal`, `t-pink`, `t-orange`, `t-red`, `t-indigo`, `t-grey`). Give each object type one tone and keep it for the whole deck. In a Minimal deck, which keeps colour for meaning, use only `t-green`, `t-blue`, `t-pink` and `t-grey`, so at most four object types (any other tone draws grey). Names that rendered in past decks: `Globe`, `Code`, `Database`, `Clock`, `Warning`.
 - Use `pill` (green, confirmed), `pill amber` (unverified) and `pill red` (known problem) for status badges.
 
 ## Cover
@@ -100,7 +100,7 @@ Use `grid2` for two or four cards and `grid3` for three or six. Add `featured` t
 
 ## Trail
 
-A request followed through the places it runs. The left column says what happens and what to watch for; the right column lists the steps, each with a dot in its lane. Define the lanes once on a "How to read a trail" slide, and keep the same lane colors and offsets on every trail slide: lane 1 `d-blue l0`, lane 2 `d-violet l1`, lane 3 `d-orange l2`, lane 4 `d-green l3`, lane 5 `d-pink l4`. Keep a trail to 14 steps or fewer per slide.
+A request followed through the places it runs. The left column says what happens and what to watch for; the right column lists the steps, each with a dot in its lane. Define the lanes once on a "How to read a trail" slide, and keep the same lane colors and offsets on every trail slide: lane 1 `d-blue l0`, lane 2 `d-violet l1`, lane 3 `d-orange l2`, lane 4 `d-green l3`, lane 5 `d-pink l4`. Keep a trail to 14 steps or fewer per slide. In a Minimal deck the same classes draw ink-ringed dots in Minimal's pale category fills (lanes 1 to 4 blue, grey, pink, green; lane 5 hollow), so the lane offset and the legend carry the meaning.
 
 ```html
 <section id="t-discovery">

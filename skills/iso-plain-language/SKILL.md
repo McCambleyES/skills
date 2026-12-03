@@ -1,6 +1,6 @@
 ---
 name: iso-plain-language
-description: Write human-facing text in plain language that follows ISO 24495-1:2023. Use when writing or revising anything a person will read, such as replies, summaries, docs, READMEs, PR descriptions, commit messages, error messages, UI copy, emails or reports. Also use when the user asks for plain language, clearer writing, or ISO 24495.
+description: Write polished prose for people in plain language that follows ISO 24495-1:2023. Use when writing or revising a document or message a person reads as a whole, such as docs, READMEs, PR descriptions, UI copy, emails, Slack messages or reports, or when the user asks for plain language, clearer writing or ISO 24495. Not for terminal chat replies, commit messages, code comments, or agent-first text such as tickets, specs and prompts.
 ---
 
 # ISO plain language (ISO 24495-1:2023)
@@ -9,7 +9,7 @@ A text is in plain language when its intended readers can easily **find** what t
 
 ## Scope
 
-Apply this skill to text a person will read. Do not apply it to internal reasoning, tool calls, code, or machine-readable output such as JSON or config files. Keep code, commands, paths and identifiers exact. Plain language never means changing technical facts.
+Apply this skill to polished prose that a person reads as a whole. Skip it for terminal chat replies, commit messages, code comments, agent-first text (tickets, specs, plans, handoffs, prompts, agent instruction files), internal reasoning, tool calls, code, and machine-readable output such as JSON or config files. Keep code, commands, paths and identifiers exact. Plain language never means changing technical facts.
 
 ## The four principles
 

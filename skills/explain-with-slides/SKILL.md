@@ -1,12 +1,12 @@
 ---
 name: explain-with-slides
-description: Build a claude.ai slide deck that explains a topic (a feature, screen, flow, data model, system or concept) in plain language, in the Linearesque design system. Use when the user says "Explain X" or "/explain-with-slides X", or asks for an explainer deck, slides or presentation on how something works. A quick question mid-task ("explain this error") gets a chat answer instead.
+description: Build a claude.ai slide deck that explains a topic (a feature, screen, flow, data model, system or concept) in plain language, in the Linearesque design system, or in Minimal when the user names it. Use when the user says "Explain X" or "/explain-with-slides X", or asks for an explainer deck, slides or presentation on how something works. A quick question mid-task ("explain this error") gets a chat answer instead.
 argument-hint: "<topic to explain>"
 ---
 
 # Explain with slides
 
-Turn "Explain X" into one dark, Linearesque slide deck that a newcomer can read on their own and trust. The deck is a claude.ai artifact made from the Slides type.
+Turn "Explain X" into one slide deck that a newcomer can read on their own and trust: dark Linearesque by default, light Minimal when the user names Minimal. The deck is a claude.ai artifact made from the Slides type.
 
 Two things matter equally:
 
@@ -20,19 +20,19 @@ Two things matter equally:
 | What | Value |
 |---|---|
 | Slides type | `https://claude.ai/artifact/8jTsAFQMFDb2oA8MsPJ2eL` |
-| Design system | Vector (also called Linearesque), from the `vector` skill, dark theme. `assets/deck.css` carries its colour tokens at slide scale. |
-| Stylesheet | `SKILL_DIR/assets/deck.css`, copied verbatim to `project/deck.css` |
+| Design system | Vector (also called Linearesque), from the `vector` skill, dark theme, by default. Minimal, from the `minimal` skill, light theme, when the user names it. |
+| Stylesheet | Linearesque: `SKILL_DIR/assets/deck.css`. Minimal: `SKILL_DIR/assets/deck-minimal.css`. Copy the one you use verbatim to `project/deck.css`. Both carry the design system's colour tokens at slide scale and share every class, so each pattern works in either. |
 | Slide markup | `SKILL_DIR/references/slide-patterns.md` |
-| Fonts | Inter (400, 500, 600) and JetBrains Mono (400, 500) from Google Fonts |
+| Fonts | Linearesque: Inter (400, 500, 600) and JetBrains Mono (400, 500) from Google Fonts. Minimal: Inter (400, 500, 600, 700) from Google Fonts only; code falls back to the system mono. |
 | Working folder | `<scratchpad>/explain-<slug>/`, holding `facts.md` and the deck's `project/` tree |
 
 ## Steps
 
 ### 1. Pin down X
 
-Decide the topic, the reader and the purpose: what the reader should be able to do or decide after the deck. The default reader is a newcomer to the team who knows the product but not this part of the code. If X could mean two different things (two apps, two features with one name), ask one question. Otherwise state your assumption in one line and go on.
+Decide the topic, the reader and the purpose: what the reader should be able to do or decide after the deck. The default reader is a newcomer to the team who knows the product but not this part of the code. If X could mean two different things (two apps, two features with one name), ask one question. Otherwise state your assumption in one line and go on. Pick the design system: Minimal when the user names it, Linearesque otherwise.
 
-Done when you can write the deck's one-sentence lede.
+Done when you can write the deck's one-sentence lede and name its design system.
 
 ### 2. Read the sources and build `facts.md`
 
@@ -76,9 +76,9 @@ Load the `iso-plain-language` skill (the user's own copy, not `anthropic-skills:
 
 Create the deck: an Artifact publish with `type_url` set to the Slides type, a `title` and no files. If that is refused, run `quickstart` with `intent: "slides"` and use the Slides type it names. Then follow the type's instructions in the reply for file formats and publish calls. This skill decides only what goes in the files:
 
-- **Design system:** Vector, through `deck.css`, which declares every token the slides use. This choice stands in for the type's design-system question: leave `designSystems` empty and install nothing. The deck looks the same either way; the editor's colour and text-style menus show plain hex values instead of token names.
-- **`deck.json`:** the `sections` from your outline, `cover`, and `faces` for Inter and JetBrains Mono.
-- **`deck.css`:** copy `SKILL_DIR/assets/deck.css` verbatim. If a slide needs a layout it lacks, add a class at the end of the file and keep the tokens.
+- **Design system:** the one from step 1, through `project/deck.css`, which declares every token the slides use. This choice stands in for the type's design-system question: leave `designSystems` empty and install nothing. The deck looks the same either way; the editor's colour and text-style menus show plain hex values instead of token names.
+- **`deck.json`:** the `sections` from your outline, `cover`, and `faces` for the design system's fonts (Fixed inputs).
+- **`deck.css`:** copy the design system's stylesheet (Fixed inputs) verbatim. If a slide needs a layout it lacks, add a class at the end of the file and keep the tokens.
 - **Slides:** build each from its pattern in `slide-patterns.md`. Stagger entrances with `class="in"` and `style="--i:N"`.
 
 Done when every slide in the outline is published and the deck's `order` matches the outline.

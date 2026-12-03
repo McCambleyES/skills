@@ -5,11 +5,12 @@ Claude Code skills I use day to day. Each folder under `skills/` is one skill.
 | Skill | What it does |
 |---|---|
 | [`build-board`](skills/build-board/SKILL.md) | Turn a development plan into a live, shared build board on claude.ai. |
-| [`code-review-human`](skills/code-review-human/SKILL.md) | Review a colleague's pull request with you deciding every finding, and get labelled, paste-ready comments to post yourself. |
-| [`explain-with-slides`](skills/explain-with-slides/SKILL.md) | Build a claude.ai slide deck that explains a topic in plain language. |
+| [`code-review-human`](skills/code-review-human/SKILL.md) | Review a colleague's pull request with you deciding every finding, and get labelled, paste-ready comments to post yourself. Add `--learn` for a short primer on the ticket and the code it touches. |
+| [`explain-with-slides`](skills/explain-with-slides/SKILL.md) | Build a claude.ai slide deck that explains a topic in plain language, in Vector or Minimal. |
 | [`explainer-video`](skills/explainer-video/SKILL.md) | Turn an explanatory document into a silent, animated explainer video (MP4). |
 | [`go-crazy`](skills/go-crazy/SKILL.md) | Work one person's tasks on a build board with parallel subagents, rechecking on a timer. |
-| [`iso-plain-language`](skills/iso-plain-language/SKILL.md) | Write human-facing text in plain language that follows ISO 24495-1:2023. |
+| [`iso-plain-language`](skills/iso-plain-language/SKILL.md) | Write polished prose for people in plain language that follows ISO 24495-1:2023. |
+| [`minimal`](skills/minimal/SKILL.md) | Minimal, a flat, square, greyscale design system with black ink on white paper, 1px rules and colour only for meaning. Includes a kit for flows, journey maps and boards. |
 | [`pebble`](skills/pebble/SKILL.md) | Pebble (also called Heroesque), a soft light-first design system after HeroUI, with borderless shadow-lifted surfaces, large radii, pill buttons that press in and tinted status colours. |
 | [`project-update`](skills/project-update/SKILL.md) | Post a short status paragraph about a project on a repeating timer. |
 | [`shadcn-ui`](skills/shadcn-ui/SKILL.md) | shadcn/ui as a design system in plain CSS, with neutral tokens, 1px borders, faint shadows, Geist type and Lucide icons. |
@@ -39,10 +40,12 @@ Run `git pull` in the clone to update.
 
 - **claude.ai account.** `build-board`, `go-crazy`, `project-update` and `explain-with-slides` create or read claude.ai artifacts, so Claude Code must be signed in with a claude.ai account that has artifacts enabled.
 - **`vector` is the design system behind three skills.** `build-board`, `explain-with-slides` and `explainer-video` carry their own copies of its tokens, so they work without it. Install it to style other work in Vector, or to change Vector: its `SKILL.md` says how to pass a change on to the other three.
-- **Changing a design system needs Python 3.** `vector`, `pebble` and `shadcn-ui` build their `tokens.css` from `tokens.json` with a Python script. Using them as they are needs nothing.
+- **`explain-with-slides` also carries Minimal's colours**, so it makes Minimal decks without the `minimal` skill installed.
+- **Changing a design system needs Python 3.** `vector`, `minimal`, `pebble` and `shadcn-ui` build their `tokens.css` from `tokens.json` with a Python script. Using them as they are needs nothing.
 - **`explainer-video` setup.** Needs Node and Chrome. Run `bash ~/.claude/skills/explainer-video/scripts/setup.sh` once.
+- **`minimal` has a claude.ai copy only its author can open.** Its `SKILL.md` asks you to keep a Design System artifact in step with the files. Skip that step, or point it at your own copy.
 - **Build boards.** Each person whose agent writes to a board needs Contributor or Editor access to that board's artifact.
 - **`go-crazy`, `project-update` and `code-review-human`** run only when you type `/go-crazy`, `/project-update` or `/code-review-human`. Claude won't start them on its own.
 - **`iso-plain-language` is used by other skills.** `code-review-human`, `explain-with-slides`, `explainer-video`, `project-update` and `update-skills-repo` load it, so install it with them.
-- **`code-review-human` setup.** It needs the `gh` CLI signed in, and Matt Pocock's `code-review` skill (`npx skills add mattpocock/skills`), which it calls for the standards and spec checks. Write your team's facts to `~/.claude/code-review-profile.md`: where your team docs live, your ticket key format, your risk tiers and which one gets the light review, your release branches, and any test caveats. Without that file, the skill asks for each fact when it needs it. It saves each review to `~/.claude/pr-reviews/`.
+- **`code-review-human` setup.** It needs the `gh` CLI signed in, and Matt Pocock's `code-review` skill (`npx skills add mattpocock/skills`), which it calls for the standards and spec checks. Write your team's facts to `~/.claude/code-review-profile.md`: where your team docs live, your ticket key format, your risk tiers and which one gets the light review, your release branches, and any test caveats. Without that file, the skill asks for each fact when it needs it. It saves each review to `~/.claude/pr-reviews/`. With `--learn`, it builds its primer from your team docs, so name your glossary and architecture pages in the profile.
 - **`update-skills-repo` publishes to your own account.** It needs the `gh` CLI signed in and Python 3. It keeps its clone at `~/dev/skills` and pushes to `github.com/<your account>/skills`, creating that public repo on the first run. It never publishes skills you installed from other people's repos. To keep one of your own skills private, put an empty file named `.private` in its folder.

@@ -1,7 +1,7 @@
 ---
 name: code-review-human
 description: Review one pull request with the reviewer in the loop. The agent reads and analyzes the PR, the reviewer decides every finding and the verdict, and the skill ends with labelled, paste-ready text for the reviewer to post on GitHub themselves.
-argument-hint: "<PR number or URL>"
+argument-hint: "[--learn | --eli5] <PR number or URL>"
 disable-model-invocation: true
 ---
 
@@ -16,8 +16,10 @@ The goal is a review the author can act on in minutes and trusts as worth acting
 outcome: a PR that does what its ticket asks, safely and in the repo's style, gets approved with few or no comments.
 Every comment carries a label from the "Rating scale" below, so the author sees at a glance which ones to take.
 
-The PR is `$ARGUMENTS`. One PR per session.
+The arguments are `$ARGUMENTS`: a PR and, optionally, a flag. One PR per session.
 
+- `--learn` or `--eli5` anywhere: **learn mode**. Read `LEARN.md` in this skill's folder now, and add its primer and
+  notes at the steps it names. Strip the flag; the rest is the PR.
 - Empty: ask the reviewer which PR.
 - More than one PR: ask which one to review now. The others get their own sessions.
 - A number: the repo is the git repo in the working directory. A URL names its own repo.
@@ -208,9 +210,9 @@ Link: https://github.com/<owner>/<repo>/pull/<n>/files#diff-<sha256 of path>R<li
 
 Compute the link anchor with `printf '%s' '<path>' | shasum -a 256`.
 
-The **summary body** is at most three sentences of prose: the verdict at the short SHA with its reason ("Approved at
-3c9e1a2: it meets the ticket and the failure paths hold."), one piece of specific credit, and what was not verified
-("I read this from source and did not run the specs."). Below them, as labelled lines when they apply: findings that
+The **summary body** is a few short sentences in the "Comment voice" below (example there): the verdict at the short
+SHA with its reason ("Approved at 3c9e1a2. It meets the ticket, and the failure paths hold."), one piece of specific
+credit, and what was not verified ("I read the code but didn't run the tests."). Below them, as labelled lines when they apply: findings that
 sit outside the diff (`path:line` plus the text), follow-ups marked "for later, not blocking", "Raised a product
 question on <ticket key>: <one line>.", and on a re-review the earlier points by number with their status.
 
@@ -250,16 +252,52 @@ the code-smell baseline wherever they meet.
 
 ## Comment voice
 
-Every comment speaks as the reviewer to a colleague whose work they respect:
+Every comment and summary speaks as the reviewer to a colleague whose work they respect: tentative, in plain language
+(`iso-plain-language` sets the style). The label carries the weight, so the words can stay soft.
 
-- One finding per comment, about 60 words at most: the label, the defect, what the person using the product sees (in
-  the profile's terms), then the fix. Longer reasoning stays in the walkthrough.
-- Lead with the scenario: concrete inputs and state, and what goes wrong. Numbers beat adjectives.
-- Proven `[blocking]` and `[should fix]` findings direct: "Please …". `[question]` and unverified findings ask, as a
-  question the author can answer: "Was that intended?", "Would it work to …?".
-- An unverified finding says so in plain words: "I read this from source and didn't run it."
-- Point to the line and, where it helps, to the caller or API code that makes the case. A problem that predates the
-  PR says "not introduced here".
-- Name a good decision once, in the summary. Specific credit ("retrying only idempotent requests keeps a timeout from
-  double-booking") lands; generic praise does not.
-- Plain language, short sentences; `iso-plain-language` sets the style.
+- **Observation, then suggestion.** Speak in the first person ("I noticed …", "I think …") and offer one fix as a
+  question the author can weigh: "Would it work to …?". Only `[blocking]` adds "Please …", after the observation.
+- **The scenario first, in everyday words.** Say what the person using the product does and sees (in the profile's
+  terms), with concrete inputs and numbers. Name at most one or two identifiers; the line link does the pointing.
+- **Short sentences.** One idea each, about 15–20 words, none over 25. Active voice, common words, periods in place
+  of semicolons. One finding per comment, about 80 words at most. Longer reasoning stays in the walkthrough.
+- **`[question]` asks first, then explains** in a sentence or two why it matters.
+- An unverified finding says so in plain words: "I read the code and didn't run it." A problem that predates the PR
+  says "not introduced here".
+- Name a good decision once, in the summary, in plain words. Specific credit lands; generic praise does not.
+- The bracketed label opens every comment, unchanged.
+
+### Examples (a library app)
+
+`[should fix]`, before:
+> [should fix] Cancelling a pending hold calls `onClose()` straight away (`handleHoldCancel`, line 412), so
+> `HOLD_RELEASED` never settles the copy and it stays `'reserved'`. Reopening Holds on that book then shows "Copy
+> already on hold" with no release until the nightly job runs. Please settle the copy on a confirmed cancel even after
+> unmount, or mark it `'unknown'` so the sweeper releases it. A follow-up PR is fine.
+
+After:
+> [should fix] I think there's a way for a member to get stuck here. If they cancel a hold, the dialog closes before
+> the server confirms the cancel. The copy stays marked as reserved. When they open Holds again on that book, the app
+> says "Copy already on hold", and only the nightly job clears it. Would it work to settle the copy when the cancel is
+> confirmed, even after the dialog closes? A follow-up PR is fine.
+
+`[question]`, before:
+> [question] This cut adds new `loan.*` events (`overdue_opened/renewed/cleared`, `hold_expired`,
+> `fine_waived` and others). The team rule is that logging changes ship with the matching reporting change. Is the
+> reporting side ready, or ticketed?
+
+After:
+> [question] Is the reporting side ready for the new `loan.*` log events, or is there a ticket for it? This release
+> adds several, such as `overdue_opened` and `hold_expired`. We agreed that logging changes ship together with the
+> matching reporting change, so the dashboard picks them up.
+
+Summary, before:
+> Approved at 4d2c9e1: the promotion matches the release branch, and I found nothing that blocks the move. The loan
+> record written before the checkout request goes out (`'pending'` persisted first, then confirmed) means a lost reply
+> can never lend a copy twice. I read the loan, hold and barcode code from source and did not run the specs; #219 will
+> move this head, so I'll re-approve after it lands.
+
+After:
+> Approved at 4d2c9e1. The promotion matches the release branch, and I found nothing that blocks the move. I liked
+> that a loan is saved before the checkout request goes out, so a lost reply can never lend a copy twice. I read the
+> code but didn't run the tests. #219 will move this head, so I'll approve again after it lands.

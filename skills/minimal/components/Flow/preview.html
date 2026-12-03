@@ -1,0 +1,35 @@
+<!-- @dsCard group="Diagrams" height=420 -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Flow — preview</title><link rel="stylesheet" href="../../tokens.css"><link rel="stylesheet" href="../bundle.css"><style>body{margin:0;padding:20px;background:var(--paper);}</style></head>
+<body class="mn">
+<div style="max-width:820px;overflow-x:auto">
+<svg class="mn-flow" viewBox="0 0 780 300" width="100%" role="img" aria-label="A flow from Cart through a Signed in decision to the Assign screen">
+  <defs><marker id="mn-arrow" viewBox="0 0 6 6" refX="6" refY="3" markerWidth="6" markerHeight="6" orient="auto"><path class="mn-head" d="M0,0 L6,3 L0,6 Z"/></marker></defs>
+  <rect class="mn-barbox" x="20" y="16" width="250" height="30"/><text class="mn-bartext" x="32" y="36">PRODUCT</text>
+  <rect class="mn-barbox" x="320" y="16" width="440" height="30"/><text class="mn-bartext" x="332" y="36">CHECKOUT STEP 1: ASSIGN</text>
+  <path class="mn-link" d="M130,148 H170" marker-end="url(#mn-arrow)"/>
+  <path class="mn-link" d="M260,148 H330" marker-end="url(#mn-arrow)"/>
+  <path class="mn-link" d="M215,188 V228" marker-end="url(#mn-arrow)"/>
+  <path class="mn-link" d="M470,148 H510" marker-end="url(#mn-arrow)"/>
+  <path class="mn-link" d="M620,148 H655" marker-end="url(#mn-arrow)"/>
+  <path class="mn-link" d="M565,172 V222" marker-end="url(#mn-arrow)"/>
+  <rect class="mn-shadow" x="15" y="125" width="115" height="56"/><rect class="mn-screen" x="20" y="120" width="110" height="56"/><text x="75" y="153" text-anchor="middle">Cart</text>
+  <polygon class="mn-decision" points="170,148 215,108 260,148 215,188"/><text x="215" y="152" text-anchor="middle">Signed in</text>
+  <rect class="mn-pillbox" x="278" y="139" width="34" height="18" rx="6"/><text class="mn-pilltext" x="295" y="152" text-anchor="middle">YES</text>
+  <rect class="mn-pillbox" x="200" y="196" width="30" height="18" rx="6"/><text class="mn-pilltext" x="215" y="209" text-anchor="middle">NO</text>
+  <rect class="mn-shadow" x="155" y="235" width="120" height="48" rx="12"/><rect class="mn-modal" x="160" y="230" width="120" height="48" rx="12"/><text x="220" y="258" text-anchor="middle">Sign in</text>
+  <rect class="mn-shadow" x="325" y="105" width="145" height="96"/><rect class="mn-screen" x="330" y="100" width="140" height="96"/><text x="342" y="121" style="font-weight:600">Assign</text>
+  <rect class="mn-chip-navigation" x="342" y="132" width="116" height="24" rx="4"/><text class="mn-chiptext" x="350" y="148">Account</text>
+  <rect class="mn-chip-selection" x="342" y="162" width="116" height="24" rx="4"/><text class="mn-chiptext" x="350" y="178">Assign user</text>
+  <circle class="mn-marker" cx="336" cy="222" r="4"/><text class="mn-notetext" x="346" y="226">Assign users all on one screen</text>
+  <rect class="mn-action" x="510" y="124" width="110" height="48" rx="6"/><text x="565" y="152" text-anchor="middle">Search user</text>
+  <path class="mn-shadow" d="M650,123 H750 V171 C728,161 710,187 686,179 C670,174 660,171 650,175 Z"/><path class="mn-doc" d="M655,118 H755 V166 C733,156 715,182 691,174 C675,169 665,166 655,170 Z"/><text x="705" y="148" text-anchor="middle">Order email</text>
+  <circle class="mn-end" cx="565" cy="250" r="27"/><text x="565" y="254" text-anchor="middle" style="font-size:11px">Complete</text>
+</svg>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px">
+  <span class="mn-micro">Legend</span>
+  <span class="mn-cat mn-cat--navigation">Navigation</span><span class="mn-cat mn-cat--content">Content</span><span class="mn-cat mn-cat--selection">Selection</span><span class="mn-cat mn-cat--input">Input</span>
+  <span class="mn-pill">Yes</span><span class="mn-pill">No</span>
+</div>
+</body></html>

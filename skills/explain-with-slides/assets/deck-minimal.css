@@ -1,0 +1,189 @@
+/* Explain deck: Minimal, light theme at slide scale. 1920x1080, 128px margins.
+   Same class names as deck.css, so every pattern in slide-patterns.md works unchanged.
+   Colour values are Minimal's light tokens (the minimal skill's tokens.json). Update them together. */
+:root, section {
+  --paper: #ffffff;
+  --panel: #f5f5f5;
+  --chip: #eeeeee;
+  --fill: #d9d9d9;
+  --canvas: #e5e5e5;
+  --ink: #000000;
+  --ink-2: #555555;
+  --ink-3: #6b6b6b;
+  --on-ink: #ffffff;
+  --line: #cccccc;
+  --line-strong: #999999;
+  --brand: #b9504d;
+  --signal-green: #5bd45d;
+  --signal-yellow: #ffd400;
+  --signal-red: #ff481f;
+  --tint-green: #bdeebe;
+  --tint-yellow: #ffee99;
+  --tint-red: #ffc8bc;
+  --cat-green: #e2ffe4;
+  --cat-green-edge: #cdedcf;
+  --cat-grey: #f2f2f2;
+  --cat-grey-edge: #e1e1e1;
+  --cat-blue: #eef9fc;
+  --cat-blue-edge: #c3e3eb;
+  --cat-pink: #fbeeee;
+  --cat-pink-edge: #ffd8d8;
+  --note: #fef3bd;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Courier New', monospace;
+}
+
+body { font-family: 'Inter', Arial, sans-serif; color: var(--ink); }
+
+/* Slides: white paper, square and flat, the brand rule across the top of every slide */
+section {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Inter', Arial, sans-serif;
+  border-top: 10px solid var(--brand);
+  padding: 128px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  counter-increment: page;
+}
+section.hero { justify-content: flex-end; gap: 40px; }
+section.center { justify-content: center; }
+section.raised { background: var(--panel); }
+section.statement { background: var(--ink); justify-content: center; gap: 56px; }
+section.has-foot { padding: 128px 128px 160px; }
+
+/* Type: large light titles, bold groups. One scale, 96 / 56 / 36 / 32 / 28 / 24 */
+h1 { font-size: 96px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.05; color: var(--ink); width: 1500px; }
+h2 { font-size: 56px; font-weight: 400; letter-spacing: -0.02em; line-height: 1.15; color: var(--ink); }
+h3 { font-size: 32px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; color: var(--ink); }
+p { font-size: 28px; line-height: 1.45; color: var(--ink-2); }
+.eyebrow { font-size: 24px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.lede { font-size: 36px; line-height: 1.4; color: var(--ink-2); width: 1240px; }
+.text { font-size: 28px; line-height: 1.45; color: var(--ink-2); }
+.small { font-size: 24px; line-height: 1.4; color: var(--ink-2); }
+.meta { font-size: 24px; line-height: 1.4; color: var(--ink-3); }
+.mono { font-family: var(--mono); font-size: 24px; line-height: 1.6; color: var(--ink-3); }
+.code { font-family: var(--mono); color: var(--ink); }
+.hi { color: var(--ink); }
+
+/* Layout */
+.head { display: flex; flex-direction: column; gap: 16px; }
+.main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 40px; }
+.row { display: flex; gap: 32px; }
+.grow { flex: 1; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 32px; }
+.split { display: flex; gap: 96px; flex: 1; }
+.split-l { width: 760px; flex: none; display: flex; flex-direction: column; gap: 32px; }
+.split-r { flex: 1; display: flex; flex-direction: column; gap: 24px; }
+
+/* Cards: paper, a line-strong edge, square, no shadow. Featured takes the ink edge */
+.card {
+  background: var(--paper);
+  border: 2px solid var(--line-strong);
+  border-radius: 0;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.card.featured { border-color: var(--ink); }
+.card.tight { padding: 32px; gap: 12px; }
+.card .tag { font-size: 24px; color: var(--ink-2); }
+.card .text { font-size: 28px; line-height: 1.45; color: var(--ink-2); }
+.card .bullets { font-size: 28px; line-height: 1.4; color: var(--ink-2); padding-left: 1.2em; display: flex; flex-direction: column; gap: 12px; }
+.titlerow { display: flex; gap: 20px; align-items: center; }
+
+/* Icon tiles: Minimal's four categories, ink icons. Tones other than green, blue and pink draw grey */
+.tile { width: 56px; height: 56px; border-radius: 0; flex: none; display: flex; align-items: center; justify-content: center; background: var(--cat-grey); border: 2px solid var(--cat-grey-edge); box-sizing: border-box; }
+.tile x-icon { width: 30px; height: 30px; color: var(--ink); }
+.t-green { background: var(--cat-green); border-color: var(--cat-green-edge); }
+.t-blue { background: var(--cat-blue); border-color: var(--cat-blue-edge); }
+.t-pink { background: var(--cat-pink); border-color: var(--cat-pink-edge); }
+
+/* Status badges: a tint chip with its signal dot and ink text. Green confirmed, yellow unverified, red known problem */
+.pill { align-self: flex-start; display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 500; line-height: 1.3; padding: 6px 16px; border-radius: 0; background: var(--tint-green); color: var(--ink); }
+.pill::before { content: ""; width: 14px; height: 14px; border-radius: 7px; flex: none; background: var(--signal-green); }
+.pill.amber { background: var(--tint-yellow); }
+.pill.amber::before { background: var(--signal-yellow); }
+.pill.red { background: var(--tint-red); }
+.pill.red::before { background: var(--signal-red); }
+
+/* Numbered points (the short version): round step markers, as in Minimal's stepper */
+.points { display: flex; flex-direction: column; gap: 28px; }
+.pt { display: flex; gap: 32px; align-items: flex-start; }
+.pt .n { font-size: 26px; font-weight: 600; line-height: 1; color: var(--ink); border: 2px solid var(--ink); border-radius: 28px; width: 56px; height: 56px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; flex: none; font-variant-numeric: tabular-nums; }
+.pt .t { font-size: 30px; line-height: 1.45; color: var(--ink); width: 1500px; padding-top: 4px; }
+
+/* Process steps: hairlines between rows */
+.steps { display: flex; flex-direction: column; }
+.step { display: grid; grid-template-columns: 72px 560px 1fr; gap: 32px; padding: 28px 0; border-top: 1px solid var(--line); }
+.step .n { font-size: 24px; font-weight: 600; line-height: 1.3; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.step .t { font-size: 30px; font-weight: 600; line-height: 1.35; color: var(--ink); }
+.step .d { font-size: 28px; line-height: 1.45; color: var(--ink-2); }
+
+/* Flow and data-model chains: boxes are flow nodes; the key box is a Screen with the offset node shadow */
+.flow { display: flex; align-items: center; gap: 0; }
+.box { background: var(--paper); border: 2px solid var(--line-strong); border-radius: 0; padding: 32px; width: 300px; display: flex; flex-direction: column; gap: 8px; }
+.box.key { border: 3px solid var(--ink); box-shadow: -10px 10px 0 var(--canvas); }
+.box .text { font-size: 24px; line-height: 1.35; color: var(--ink-2); }
+.arrow { width: 72px; height: 0; color: var(--ink-3); flex: none; }
+
+/* Facts under a diagram: each opens with an ink group rule */
+.facts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 32px; }
+.fact { border-top: 2px solid var(--ink); padding-top: 24px; display: flex; flex-direction: column; gap: 8px; }
+
+/* Request trail. Lane classes keep deck.css's names but draw Minimal's categories:
+   lane 1 d-blue = blue, lane 2 d-violet = grey, lane 3 d-orange = pink, lane 4 d-green = green, lane 5 d-pink = hollow.
+   Every dot has an ink ring, so the lane offset and the legend carry the meaning, not the pastel alone. */
+.legend { display: flex; flex-wrap: wrap; gap: 12px 32px; }
+.lg { display: flex; align-items: center; gap: 10px; }
+.lg .meta { font-size: 24px; }
+.dot { width: 20px; height: 20px; border-radius: 10px; flex: none; box-sizing: border-box; border: 2px solid var(--ink); background: var(--paper); }
+.d-blue { background: var(--cat-blue-edge); }
+.d-violet { background: var(--fill); }
+.d-orange { background: var(--cat-pink-edge); }
+.d-green { background: var(--cat-green-edge); }
+.d-pink { background: var(--paper); }
+.trail { display: flex; flex-direction: column; gap: 6px; }
+.tstep { display: flex; align-items: center; gap: 20px; }
+.tstep .n { font-size: 24px; color: var(--ink-3); width: 44px; flex: none; font-variant-numeric: tabular-nums; }
+.track { width: 120px; flex: none; display: flex; align-items: center; }
+.l0 { margin-left: 0; } .l1 { margin-left: 24px; } .l2 { margin-left: 48px; } .l3 { margin-left: 72px; } .l4 { margin-left: 96px; }
+.tstep .t { font-size: 26px; line-height: 1.3; color: var(--ink); }
+
+/* Watch-for callout: a note-yellow sticky beside what it explains */
+.callout { background: var(--note); border-radius: 0; padding: 28px 36px; display: flex; flex-direction: column; gap: 12px; }
+.callout .label { font-size: 24px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
+.callout .text { font-size: 28px; line-height: 1.45; color: var(--ink); }
+
+/* Tables: Slides draws the hairlines; the header row is a panel band */
+.tbl { width: 100%; font-size: 26px; color: var(--ink-2); }
+.tbl.dense { font-size: 24px; }
+.tbl tr.th { background: var(--panel); }
+.tbl th { color: var(--ink); font-weight: 600; }
+.tbl td.k { color: var(--ink); }
+
+/* Statement slides: an ink slide, like Minimal's black section bars */
+.statement .eyebrow { color: var(--on-ink); }
+.statement h2 { color: var(--on-ink); }
+.statement .big { font-size: 80px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.15; color: var(--on-ink); width: 1500px; }
+.statement .after { font-size: 36px; line-height: 1.4; color: var(--on-ink); width: 1300px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 48px; }
+.stat { display: flex; flex-direction: column; gap: 12px; }
+.statement .num { font-size: 200px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; color: var(--on-ink); font-variant-numeric: tabular-nums; }
+.statement .lab { font-size: 32px; line-height: 1.35; color: var(--on-ink); }
+
+/* Lists on hero slides (limits, next steps) */
+.hero .list { font-size: 30px; line-height: 1.45; color: var(--ink-2); display: flex; flex-direction: column; gap: 14px; padding-left: 1.1em; width: 1400px; }
+
+/* Footer: one pinned row; give the section class="has-foot" */
+.foot { position: absolute; left: 128px; bottom: 64px; width: 1664px; display: flex; justify-content: space-between; }
+.foot .meta { font-size: 24px; }
+.pn { font-size: 24px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.pn::after { content: counter(page); }
+
+/* Arrival motion: class="in" style="--i:N" staggers by 100ms. Nothing bounces or scales */
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.in { animation: rise 400ms ease-out both; animation-delay: calc(var(--i, 0) * 100ms); }
