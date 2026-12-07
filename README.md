@@ -12,6 +12,7 @@ Claude Code skills I use day to day. Each folder under `skills/` is one skill.
 | [`iso-plain-language`](skills/iso-plain-language/SKILL.md) | Write polished prose for people in plain language that follows ISO 24495-1:2023. |
 | [`minimal`](skills/minimal/SKILL.md) | Minimal, a flat, square, greyscale design system with black ink on white paper, 1px rules and colour only for meaning. Includes a kit for flows, journey maps and boards. |
 | [`pebble`](skills/pebble/SKILL.md) | Pebble (also called Heroesque), a soft light-first design system after HeroUI, with borderless shadow-lifted surfaces, large radii, pill buttons that press in and tinted status colours. |
+| [`project-status-ticker`](skills/project-status-ticker/SKILL.md) | Report where a project stands and what to do next, from an epic, a plan or a set of links. Built to run on a loop. |
 | [`project-update`](skills/project-update/SKILL.md) | Post a short status paragraph about a project on a repeating timer. |
 | [`radar`](skills/radar/SKILL.md) | Refresh a claude.ai page that lists your open Jira tickets and GitHub pull requests, sorted by what to do next, once or on a timer. |
 | [`shadcn-ui`](skills/shadcn-ui/SKILL.md) | shadcn/ui as a design system in plain CSS, with neutral tokens, 1px borders, faint shadows, Geist type and Lucide icons. |
@@ -46,7 +47,7 @@ Run `git pull` in the clone to update.
 - **`explainer-video` setup.** Needs Node and Chrome. Run `bash ~/.claude/skills/explainer-video/scripts/setup.sh` once.
 - **`minimal` has a claude.ai copy only its author can open.** Its `SKILL.md` asks you to keep a Design System artifact in step with the files. Skip that step, or point it at your own copy.
 - **Build boards.** Each person whose agent writes to a board needs Contributor or Editor access to that board's artifact.
-- **`go-crazy`, `project-update`, `human-code-review` and `radar`** run only when you type `/go-crazy`, `/project-update`, `/human-code-review` or `/radar`. Claude won't start them on its own.
+- **`go-crazy`, `project-update`, `project-status-ticker`, `human-code-review` and `radar`** run only when you type `/go-crazy`, `/project-update`, `/project-status-ticker`, `/human-code-review` or `/radar`. Claude won't start them on its own.
 - **`iso-plain-language` is used by other skills.** `human-code-review`, `explain-with-slides`, `explainer-video`, `project-update` and `update-skills-repo` load it, so install it with them.
 - **`human-code-review` setup.** It needs the `gh` CLI signed in, and Matt Pocock's `code-review` skill (`npx skills add mattpocock/skills`), which it calls for the standards and spec checks. Write your team's facts to `~/.claude/code-review-profile.md`: where your team docs live, your ticket key format, your risk tiers and which one gets the light review, your release branches, and any test caveats. Without that file, the skill asks for each fact when it needs it. It saves each review to `~/.claude/pr-reviews/`. With `--learn`, it builds its primer from your team docs, so name your glossary and architecture pages in the profile.
 - **`radar` setup.** It needs the `gh` CLI signed in and the Atlassian plugin for Claude Code, whose Jira tools it uses. To repeat on a timer, it also needs the `loop` skill. Then:
@@ -54,4 +55,5 @@ Run `git pull` in the clone to update.
   2. Publish your own Radar page: run `python3 ~/.claude/skills/radar/scripts/wrap.py <file>.html` and publish that file as a claude.ai artifact with a database. Then put its link and slug in the config.
 
   The page offers four design systems. Changing them needs Python 3 and the `minimal`, `pebble`, `shadcn-ui` and `vector` skills installed beside `radar`.
+- **`project-status-ticker` setup.** It reads Jira through the Atlassian plugin for Claude Code and GitHub through the `gh` CLI, signed in. It looks for local clones in folders named after each repo, one level under the folder you start Claude Code in. To repeat it on a timer, use the `loop` skill, for example `/loop 15m /project-status-ticker <epic key>`. It only reads: the one thing it changes is fetching each local clone.
 - **`update-skills-repo` publishes to your own account.** It needs the `gh` CLI signed in and Python 3. It keeps its clone at `~/dev/skills` and pushes to `github.com/<your account>/skills`, creating that public repo on the first run. It never publishes skills you installed from other people's repos. To keep one of your own skills private, put an empty file named `.private` in its folder.
