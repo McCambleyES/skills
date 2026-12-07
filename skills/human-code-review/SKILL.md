@@ -87,7 +87,7 @@ the full comment history, whether this is a re-review, the twin result, and the 
 summary" in step 7). On their yes, go to step 7 with that as the whole summary. A twin with a
 difference continues as a re-review of the differing part only.
 
-Otherwise give the reviewer a short briefing, under 350 words, so they can read the diff with a map. It opens with
+Otherwise give the reviewer a short briefing, under 450 words, so they can read the diff with a map. It opens with
 the **plain-language summary**, in every mode and with or without a flag. Draw it from the ticket, the PR body and a
 first read of the diff, and mark it as the PR's claim until step 6 confirms it. One or two everyday sentences each, in
 the profile's product terms:
@@ -100,10 +100,34 @@ the profile's product terms:
 Then:
 
 - The ticket's acceptance criteria as a list.
-- Files changed, grouped by area, with line counts. Name the two or three files where the substance is.
+- **Reading order** (see below).
 - **Risk tier** and **path** (light or full), with any extra review the tier requires per the profile.
 - Who else has reviewed, what they raised and what is still open, so the reviewer does not repeat a colleague's point.
 - Re-review: the commits since their last review and their earlier points, numbered.
+
+**Reading order.** The reviewer reads the main flow of the ticket and trusts the tests to cover what they say they
+cover. Give them a numbered list of the files to read, in the order the ticket's flow runs through them:
+
+1. The entry point: where the person using the product, a job or a caller starts the flow (a route, controller,
+   resolver, screen or handler).
+2. The core logic that carries out what the ticket asks.
+3. What it reads and writes: models, queries, migrations, API calls to other services.
+4. Supporting changes the flow needs: shared helpers, types, constants, config.
+
+Each line: the number, the path linked to its diff (`https://github.com/<owner>/<repo>/pull/<n>/files#diff-<sha256 of
+path>`), the lines added and removed, and a few words on its role in the flow ("starts the refund", "writes the
+ledger row"). Mark the two or three files where the substance is. A file that serves the flow at more than one point
+goes where it first appears. When the PR does two unrelated things, give one short order for each.
+
+Then one line, **Skip**, with the rest by group and count: tests, fixtures and snapshots; lockfiles and generated
+files; renames and moves with no change in content. Move a skipped file up into the numbered list, with the reason,
+when:
+
+- it changes or deletes an existing test's expectation (a changed assertion can hide a change in behaviour);
+- it is the only evidence for an acceptance criterion;
+- the risk tier asks for tests as evidence (per the profile), such as the money path.
+
+The analysis in step 3 still reads the tests, so skipping them here costs the reviewer no coverage.
 
 Then ask the reviewer to read the diff themselves and tell you their own concerns or questions, as many or as few as
 they have, or "go" to skip their read. Wait. Their list (it may be "none" or "go") goes into step 3 as the

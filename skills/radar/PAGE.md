@@ -45,6 +45,15 @@ Run `python3 scripts/ds_tokens.py --check`. If it reports the tokens out of date
 
 Done when the new system passes the look below in both themes.
 
+## Filter bar
+
+A "Show" row under the title row hides everything but the selected kinds of work. It reads only each item's `action` and `tier`, so a refresh needs no change. The buttons reuse the `.mn-theme` segmented style, so every system skins them already.
+
+- **Kinds** (`KIND` in the main script) are OR'd: Reviews (Review requested, Review or test), Work (Do the work, Fix your PR), Replies, Waiting (Waiting on others, Waiting on reviewers) and FYI. A new action name needs adding to `KIND`, or it shows only when no kind is selected.
+- **High priority** narrows the kinds to `tier` high. Nothing selected shows everything.
+- A leader shows when it or an item folded under it matches, and a stub follows its leader. The stats, the daily score and the closed lists stay unfiltered. The unit strip and the groups follow the filter.
+- The choice is kept per browser in `localStorage` (`radar-filter`).
+
 ## Look before publishing
 
 The page reads its data through `window.claude.use('db')`, which exists only on claude.ai, so a local copy shows "The data store is unavailable in this view." To see it with data, wrap the page (`scripts/wrap.py`, which needs the config), then insert a `<script>` before the page's own that defines `window.claude = {use: async () => ({doc: () => ({onSnapshot: cb => cb({metadata: {fromCache: false}, exists: true, data: () => SAMPLE})})})}` with a sample document in `REFRESH.md`'s shape. Use made-up items, never Jake's real tickets. Screenshot with headless Chrome.

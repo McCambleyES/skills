@@ -16,6 +16,9 @@ Read `~/.claude/radar-config.md` first. It holds Jake's private settings as `key
 | `github_login` | Jake's GitHub login (searches use `@me`) |
 | `name_search` | Jake's surname, for the Jira text search |
 | `code_review_rule` | Where the team's Code Review rule is written |
+| `approvals_needed` | How many approvals a PR needs before it merges |
+| `approvals_enough` | How many approvals make a PR without a money or payment label reviewed enough, while another reviewer is still asked |
+| `my_areas` | The repos and products Jake owns or works in most |
 
 The Radar document is collection `radar`, doc_id `current`. If the config is missing, stop and report that as the one line.
 
@@ -25,7 +28,7 @@ Run `gh` commands strictly one at a time: wait for each to return before startin
 
 ## Fresh data every run
 
-Build every item from what you fetched in this run. The previous document tells you only four things: which ids are new (`isNew`), each item's previous `action` and `tier` (for scoring in step 5), and the blocks to fall back on when a source fails (step 7). Never copy an item, or any of its fields, from it into the new document, even when the item looks unchanged:
+Build every item from what you fetched in this run. The previous document tells you only four things: which ids are new (`isNew`), each item's previous `action`, `tier`, `url` and `waitingSince` (for scoring in step 5), and the blocks to fall back on when a source fails (step 7). Never copy an item, or any of its fields, from it into the new document, even when the item looks unchanged:
 
 - **Jira:** write every field of every open ticket (title, priority, `waitingSince`, `lastWho`, `lastAt`, `createdAt`, action, tier and reason) from this run's search results and comments.
 - **GitHub:** write every PR's search fields (title, `createdAt` and URL) from this run's search, and run `gh pr view` for every open PR, including those whose `updatedAt` has not changed. Skipping a PR because it looks unchanged is not allowed.
@@ -36,7 +39,7 @@ Build every item from what you fetched in this run. The previous document tells 
 ### 1. Clock and previous run
 
 - Run `date -u '+%Y-%m-%dT%H:%M:%SZ'` (the **stamp**), `date '+%Y-%m-%d %H:%M %Z'` (the **stamp label**) `date -v-1d '+%Y-%m-%dT%H:%M:%S%z'` (the 24-hour **cutoff**) and `date '+%Y-%m-%d'` (the **day**, Jake's local date).
-- `ArtifactData` `get` the Radar document. Keep its `version` for the write in step 6. Collect every item `id` in `jira.items` and `github.items` as the **previous set**, keeping each previous item's `action` and `tier` for step 5. Keep each source block for the failure fallback in step 7, and keep the document's `score` block for step 5. A missing document means an empty previous set, no score block and no version.
+- `ArtifactData` `get` the Radar document. Keep its `version` for the write in step 6. Collect every item `id` in `jira.items` and `github.items` as the **previous set**, keeping each previous item's `action`, `tier`, `url` and `waitingSince` for step 5. Keep each source block for the failure fallback in step 7, and keep the document's `score` block for step 5. A missing document means an empty previous set, no score block and no version.
 
 Done when you have the stamp, stamp label, cutoff, day, previous set, previous score block and version (or know the document or its score block is missing).
 
@@ -59,7 +62,7 @@ Three searches, each `--limit 100`, run in this order, one after another:
 - `gh search prs --review-requested=@me --state=open --json number,url,repository`
 - `gh search prs --involves=@me --closed=">=<cutoff date YYYY-MM-DD>" --json number,title,url,repository,closedAt` (keep only those closed after the full cutoff)
 
-Then, for every open PR, changed or not, one at a time: `gh pr view <url> --json author,headRefName,reviewDecision,reviewRequests,latestReviews,statusCheckRollup,mergeable,comments,labels`.
+Then, for every open PR, changed or not, one at a time: `gh pr view <url> --json author,headRefName,reviewDecision,reviewRequests,latestReviews,statusCheckRollup,mergeable,comments,labels,additions,deletions,changedFiles`.
 
 Collect each PR's **tickets**: every distinct `<ticket_key_prefix>-<digits>` key, case ignored and written in capitals, found in its title or its branch name (`headRefName`), title first. Leave out keys that appear only in the description (`body`): descriptions list related and released tickets, and the page would link and fold every one of them. The page uses these keys to link a PR to its ticket and to fold a ticket and its PR into one entry. Work out `tickets` afresh on every run and never copy them from the previous document. For a PR without view data this run, for whatever reason, take keys from its title alone.
 
@@ -73,6 +76,22 @@ Done when every open PR has its view data and its tickets, or the failure is han
 ### 4. Classify each open item
 
 Give each item one **action** and one **tier**. The first matching action wins.
+
+**Reviewed enough: check this first.** The score rewards reviews, so never offer Jake a review that the PR no longer needs. A PR that asks Jake to review (he is in `reviewRequests`, or it matched the review-requested search) is **reviewed enough** when no reviewer's latest review is `CHANGES_REQUESTED` and either:
+
+- it has `<approvals_needed>` approvals, counting each reviewer in `latestReviews` whose state is `APPROVED`, or
+- it has `<approvals_enough>` or more, carries no label containing `money` or `payment`, and someone other than Jake is still in `reviewRequests`. A PR needs `<approvals_needed>` approvals to merge, so when Jake is the only reviewer still asked, his review is still needed.
+
+Keep a reviewed-enough PR as Review requested only when you judge that Jake should still look. Start its reason with "Reviewed enough (<n> approvals). Kept: <why>." Grounds for keeping it:
+
+- It is in `<my_areas>`.
+- It is on the payment path and is large (as a guide, over 400 changed lines) or changes the core of card, gateway or refund handling.
+- A comment asks Jake by name for his review.
+- Jake reviewed it before and the author asked him again.
+
+A reviewed-enough PR that you do not keep stays on the list, so Jake never loses sight of it. Ignore the review request and classify the PR by the other GitHub actions, which makes it FYI unless another action fits. Start its reason with "Reviewed enough (<n> approvals); no review needed from you." FYI is low tier and scores nothing, so the list shows the PR without rewarding another review.
+
+Treat its ticket the same way. For a ticket in Code Review whose Reviewers lists Jake, find the PR that carries its key among this run's PRs. If that PR is reviewed enough and not kept, ignore Reviewers for this ticket and classify it by the other Jira actions, FYI if none fits, with the same start to its reason. If no PR carries the key, classify the ticket as usual.
 
 **Jira actions**
 1. **Reply**: the newest comment is by someone else and asks Jake something or names him, and Jake hasn't commented since.
@@ -111,9 +130,27 @@ Done when every open item has an action, a tier and a one-line reason drawn from
 The page shows a daily score and a year heatmap from the document's `score` block: `{ "date", "cleared", "history" }`. Points are worked out by the page (high 3, medium 2, low 1), so store tiers, not points.
 
 1. **Roll over.** Start from the previous score block, or `{ "date": <day>, "cleared": [], "history": [] }` if it is missing. If its `date` differs from the day, append `{ "date": <its date>, "pts": <sum of its cleared points> }` to `history`, then set `date` to the day and `cleared` to `[]`. Keep only the last 371 entries of `history`, oldest first.
-2. **Find what Jake cleared since the last run.** A previous item counts as cleared when its previous action was actionable (anything except FYI, Waiting on others and Waiting on reviewers) and either:
-   - it is no longer open (closed, merged, or gone from the searches), or
-   - it is still open but its new action is FYI, Waiting on others or Waiting on reviewers (Jake made his move).
+2. **Find what Jake cleared since the last run.** Only a previous item whose previous action was actionable (anything except FYI, Waiting on others and Waiting on reviewers) can count. The points are for what Jake did, so the test depends on whose work the item was.
+
+   **Jake's own work** (previous action Do the work or Fix your PR) counts when either:
+   - it finished: it is in this run's `closed` list for its source, or a lookup (below) shows it Done, merged or closed, or
+   - it is still open, its new action is FYI, Waiting on others or Waiting on reviewers, and, for Do the work, Jake is still the assignee or has commented since its previous `waitingSince`.
+
+   **Jake's move on someone else's work** (previous action Reply, Review requested or Review or test) counts only when the item is no longer waiting on him (finished, gone, or a new action of FYI, Waiting on others or Waiting on reviewers) and it shows his move, made since its previous `waitingSince`:
+   - **Reply:** a comment or review by Jake.
+   - **Review requested:** a review by Jake in the PR's `latestReviews`. An approval with no comment counts: it is listed there with an empty body.
+   - **Review or test:** a review by Jake on the PR that carries the ticket's key, or a comment by Jake on the ticket.
+
+   An item that finished without Jake's move scores nothing: a PR that merged while he was still asked to review, or a ticket closed before he replied.
+
+   **Being taken off an item is not clearing it.** When Jake is no longer the assignee, no longer in Reviewers or no longer in the PR's requested reviewers, whether he removed himself or someone else did, and his move is not on record, the item scores nothing. The same holds for an item step 4 reclassified as reviewed enough.
+
+   **Lookups.** Run one only when a previous actionable item needs data that this run did not fetch:
+   - A PR that is closed or gone from the open search: `gh pr view <its previous url> --json state,latestReviews,comments`.
+   - A ticket that is closed or gone from the open search: `getJiraIssue` for its status and assignee, and `listJiraIssueComments` when the test needs Jake's comment.
+   - The PR for a Review or test ticket, when this run's open and closed PRs do not carry its key: `gh search prs <KEY> --reviewed-by=@me --json number,url,repository`. The search has no state filter, so it finds merged PRs too. Then `gh pr view` each hit as above.
+
+   A gone item whose lookup shows it still open was taken off Jake. If a lookup fails, the item does not count.
 3. Add each cleared item to `cleared` as `{ "src": "jira" | "github", "id", "title", "tier": <its previous tier>, "at": <stamp> }`. Skip an `id` already in today's `cleared`.
 4. Only score a source that refreshed in this run. If a source failed (step 7), clear nothing from it: its items did not go away, the fetch did. If both failed, still roll over (sub-step 1) and write the score block.
 

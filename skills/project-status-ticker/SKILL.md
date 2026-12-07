@@ -1,7 +1,6 @@
 ---
 name: project-status-ticker
-description: "Report where a project stands and what to do next, from an epic, a plan or a set of links. Built to run on a loop."
-disable-model-invocation: true
+description: "Report where a project stands and what to do next, from an epic, a plan or a set of links. Built to run on a loop. Invoke only when the user names /project-status-ticker or from a /loop prompt; never on your own initiative."
 argument-hint: "<Jira epic or tickets, plan artifacts, note paths, PR or repo links>"
 ---
 
@@ -63,13 +62,17 @@ Each ticket repo sits at one **stage**: not started → branch pushed → PR dra
 
 ## 4. Report
 
-At most 8 short lines, ticket keys with a short title, in plain words:
+At most 8 short lines, ticket keys with a short title, in plain words. Put each section on its own line with an empty line between sections, so the sections don't run together:
 
 ```
 **Now:** LIB-14 (loan limits) has a draft PR in api; its web run is in progress.
+
 **Next:** LIB-15 (renewals), api run. Prompt: "Renewals" in the plan.
+
 **Waiting on:** Ana to review LIB-12's PR; the migration in LIB-12 for the DBA.
+
 **Attention:** LIB-12 got review fixes after LIB-14 branched; bring LIB-14 up to date.
+
 **Changed:** LIB-14's api PR opened; LIB-12 moved to changes requested.
 ```
 

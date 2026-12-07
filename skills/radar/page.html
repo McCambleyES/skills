@@ -646,6 +646,9 @@ code{font:400 var(--t-code-size)/var(--t-code-lh) var(--font-mono);padding:1px 6
 .dsel{position:relative;display:inline-flex;flex:none}
 .dsel select{appearance:none;-webkit-appearance:none;height:var(--size-step);margin:0;padding:0 calc(var(--space-3) + var(--icon) + var(--space-1)) 0 var(--space-3);border:1px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--paper);color:var(--ink);font:400 var(--t-small-size)/var(--t-small-lh) var(--font-sans);cursor:pointer}
 .dsel svg.i{position:absolute;right:var(--space-2);top:50%;transform:translateY(-50%);pointer-events:none;color:var(--ink-2)}
+.filters{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-top:var(--space-4)}
+.filters .flab{font-size:var(--t-small-size);line-height:var(--t-small-lh);color:var(--ink-2)}
+.filters .fcount{font-size:var(--t-small-size);line-height:var(--t-small-lh);color:var(--ink-2)}
 /* Daily score: points for items cleared today (high 3, medium 2, low 1); resets at local midnight */
 .score{margin-top:var(--space-6);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);padding:var(--space-3) var(--space-4);background:var(--band)}
 .score .lbl{font-size:var(--t-label-size);line-height:var(--t-label-lh);font-weight:var(--t-label-weight);letter-spacing:var(--t-label-track);text-transform:var(--label-case);color:var(--ink-2)}
@@ -860,6 +863,23 @@ code{font:400 var(--t-code-size)/var(--t-code-lh) var(--font-mono);padding:1px 6
     <p class="sub" id="sub">Loading the latest refresh…</p>
     <div class="stats" id="stats"></div>
   </div>
+  <div class="filters" id="filters">
+    <span class="flab">Show</span>
+    <div class="mn-theme" role="group" aria-label="Filter by kind of work">
+      <button type="button" data-filter="reviews" aria-pressed="false">Reviews</button>
+      <button type="button" data-filter="work" aria-pressed="false">Work</button>
+      <button type="button" data-filter="replies" aria-pressed="false">Replies</button>
+      <button type="button" data-filter="waiting" aria-pressed="false">Waiting</button>
+      <button type="button" data-filter="fyi" aria-pressed="false">FYI</button>
+    </div>
+    <div class="mn-theme" role="group" aria-label="Filter by priority">
+      <button type="button" data-filter-hp aria-pressed="false">High priority</button>
+    </div>
+    <div class="mn-theme" role="group" aria-label="Clear filters" id="fclear" hidden>
+      <button type="button" data-filter-clear>Show all</button>
+    </div>
+    <span class="fcount" id="fcount"></span>
+  </div>
   <div class="score" id="score" hidden></div>
   <div class="banner" id="banner" hidden><span data-icon="warning"></span><span id="bannerText"></span></div>
   <div class="strip" id="strip" hidden></div>
@@ -924,6 +944,21 @@ let doc = null;
 let layout = 'split';
 try { if (localStorage.getItem(LAYOUT_KEY) === 'one') layout = 'one'; } catch (e) {}
 const LIMIT = 5;
+/* Filter: kinds of work are OR'd; High priority narrows them. Nothing selected shows everything. */
+const FILTER_KEY = 'radar-filter';
+const KIND = {
+  reviews: ['Review requested', 'Review or test'],
+  work: ['Do the work', 'Fix your PR'],
+  replies: ['Reply'],
+  waiting: ['Waiting on others', 'Waiting on reviewers'],
+  fyi: ['FYI']
+};
+let kinds = new Set(), hp = false;
+try { const f = JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'); kinds = new Set((f.kinds || []).filter(k => KIND[k])); hp = f.hp === true; } catch (e) {}
+const saveFilter = () => { try { localStorage.setItem(FILTER_KEY, JSON.stringify({kinds: [...kinds], hp})); } catch (e) {} };
+const matches = e => (!kinds.size || [...kinds].some(k => KIND[k].includes(e.i.action))) && (!hp || e.i.tier === 'high');
+/* A leader shows when it or anything folded under it matches; a stub follows its leader */
+const shows = e => e.parent ? shows(e.parent) : (matches(e) || e.kids.some(matches));
 const expanded = new Set();
 
 /* ---------- Linking tickets and pull requests ----------
@@ -962,6 +997,10 @@ document.addEventListener('click', e => {
     render();
     return;
   }
+  const fk = e.target.closest('[data-filter]');
+  if (fk) { const k = fk.dataset.filter; kinds.has(k) ? kinds.delete(k) : kinds.add(k); saveFilter(); render(); return; }
+  if (e.target.closest('[data-filter-hp]')) { hp = !hp; saveFilter(); render(); return; }
+  if (e.target.closest('[data-filter-clear]')) { kinds.clear(); hp = false; saveFilter(); render(); return; }
   const lay = e.target.closest('[data-set-layout]');
   if (lay) {
     layout = lay.dataset.setLayout;
@@ -1094,8 +1133,15 @@ function render() {
     document.getElementById('sub').textContent = 'Waiting for the first refresh.';
     return;
   }
-  const entries = link();
-  const all = entries.map(e => ({src: e.src, i: e.i}));
+  const allEntries = link();
+  const entries = allEntries.filter(shows);
+  const all = allEntries.map(e => ({src: e.src, i: e.i}));
+  const filtered = kinds.size > 0 || hp;
+  document.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', String(kinds.has(b.dataset.filter))));
+  document.querySelector('[data-filter-hp]').setAttribute('aria-pressed', String(hp));
+  document.getElementById('fclear').hidden = !filtered;
+  document.getElementById('fcount').textContent = filtered ? 'Showing ' + entries.filter(e => !e.parent).length + ' of ' + allEntries.filter(e => !e.parent).length + ' items' : '';
+  const visible = new Set(entries.map(e => e.src + ':' + e.i.id));
   const count = t => all.filter(x => x.i.tier === t).length;
   const fresh = all.filter(x => x.i.isNew).length;
   const sub = document.getElementById('sub');
@@ -1109,7 +1155,7 @@ function render() {
   const strip = document.getElementById('strip');
   strip.hidden = false;
   strip.innerHTML = ['jira', 'github'].map(src => {
-    const items = ((doc[src] || {}).items || []).slice().sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || waitKey(a) - waitKey(b));
+    const items = ((doc[src] || {}).items || []).filter(i => visible.has(src + ':' + i.id)).slice().sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || waitKey(a) - waitKey(b));
     return '<div class="srow"><span class="slab src-' + src + '">' + ICON[src] + SRC[src].name + '</span><div class="units">' +
       items.map(i => '<a class="unit t-' + esc(i.tier) + (i.isNew ? ' new' : '') + '" href="#' + anchor(src, i.id) + '" title="' + esc(i.id + ' · ' + i.title) + '"></a>').join('') + '</div></div>';
   }).join('');
