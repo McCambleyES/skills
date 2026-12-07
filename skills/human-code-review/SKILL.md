@@ -83,12 +83,23 @@ the full comment history, whether this is a re-review, the twin result, and the 
 ## 2. Orient the reviewer ⏸
 
 **Matching twin:** show the reviewer the twin, both SHAs and the matching patch IDs, and offer the one-line approval
-"Same change as #<x>, reviewed at <sha>." On their yes, go to step 7 with that as the whole summary. A twin with a
+`**[approved]** Same change as #<x>, which I reviewed at <sha>: <link to that review>.` and a footer line (see "The
+summary" in step 7). On their yes, go to step 7 with that as the whole summary. A twin with a
 difference continues as a re-review of the differing part only.
 
-Otherwise give the reviewer a short briefing, under 250 words, so they can read the diff with a map:
+Otherwise give the reviewer a short briefing, under 350 words, so they can read the diff with a map. It opens with
+the **plain-language summary**, in every mode and with or without a flag. Draw it from the ticket, the PR body and a
+first read of the diff, and mark it as the PR's claim until step 6 confirms it. One or two everyday sentences each, in
+the profile's product terms:
 
-- What the PR claims to do (one or two sentences), and the ticket's acceptance criteria as a list.
+- **What was broken:** the behaviour before this PR, or what was missing.
+- **What that caused:** who it affected and what they saw or lost.
+- **How this PR fixes it:** the change, without file names.
+- **What is fixed once it merges as specced:** the outcome the ticket promises.
+
+Then:
+
+- The ticket's acceptance criteria as a list.
 - Files changed, grouped by area, with line counts. Name the two or three files where the substance is.
 - **Risk tier** and **path** (light or full), with any extra review the tier requires per the profile.
 - Who else has reviewed, what they raised and what is still open, so the reviewer does not repeat a colleague's point.
@@ -96,7 +107,8 @@ Otherwise give the reviewer a short briefing, under 250 words, so they can read 
 
 Then ask the reviewer to read the diff themselves and tell you their own concerns or questions, as many or as few as
 they have, or "go" to skip their read. Wait. Their list (it may be "none" or "go") goes into step 3 as the
-**reviewer's concerns** list. Their first read is where their learning happens; give it room.
+**reviewer's concerns** list. Keep, word for word, anything they say they like: only that credit goes out in first
+person ("Comment voice"). Their first read is where their learning happens; give it room.
 
 ## 3. Analyze
 
@@ -173,7 +185,12 @@ Done when every product question, numbered finding and pulled optional has the r
 
 ## 6. Verdict ⏸
 
-Offer your read in one sentence from the kept findings, then ask the reviewer for the verdict:
+First show the plain-language summary again, now checked against the analysis. Confirm or correct "what is fixed once
+it merges as specced". Then mark each acceptance criterion met or not met. For each one not met, add one sentence:
+what is still broken, and what goes wrong for the person using the product if it ships that way. Every criterion met:
+say so in one line. Go mode shows this too.
+
+Then offer your read in one sentence from the kept findings, and ask the reviewer for the verdict:
 
 - Any `[blocking]`: **Request changes**.
 - An open `[question]` whose answer could make it blocking: **Comment**.
@@ -191,7 +208,11 @@ later re-review can read it), then show the same content in chat:
 scale: v2
 
 ## Summary (paste into the review box)
-<summary body>
+**[<approved|changes requested|comment>]** <note>
+
+<extra paragraphs, when they apply>
+
+<sub><footer facts></sub>
 
 ## Inline comments
 ### 1. <path>:<line>  [<label>]
@@ -218,11 +239,30 @@ Link: https://github.com/<owner>/<repo>/pull/<n>/files#diff-<sha256 of path>R<li
 
 Compute the link anchor with `printf '%s' '<path>' | shasum -a 256`.
 
-The **summary body** is a few short sentences in the "Comment voice" below (example there): the verdict at the short
-SHA with its reason ("Approved at 3c9e1a2. It meets the ticket, and the failure paths hold."), one piece of specific
-credit, and what was not verified ("I read the code but didn't run the tests."). Below them, as labelled lines when they apply: findings that
-sit outside the diff (`path:line` plus the text), follow-ups marked "for later, not blocking", "Raised a product
-question on <ticket key>: <one line>.", and on a re-review the earlier points by number with their status.
+**The summary** has three parts, in the "Comment voice" below (examples there). The plain-language summary from
+steps 2 and 6 stays with the reviewer and is not posted.
+
+1. **The note.** It opens with the verdict label, bold and lowercase: `**[approved]**`, `**[changes requested]**` or
+   `**[comment]**`. Then 2 to 5 sentences: thanks to the author by first name, what the change does or why it is
+   safe, one piece of specific credit, and what is still open, if anything. No SHA and no test status here; those go
+   in the footer.
+2. **Extra paragraphs**, one each, only when they apply: a finding that sits outside the diff (`path:line` plus the
+   text); a for-later note in plain words, "Not a blocker, just for later: …", with no label; a "+1 to <name>'s
+   question on …" that backs a colleague's open point; "I raised a product question on <ticket key>: <one line>.";
+   on a re-review, the earlier points by number with their status.
+3. **The footer.** One line in `<sub>…</sub>`, its facts joined by ` · `. Include a fact only when it says something:
+   - "Checked at" and the short SHA in backticks (always);
+   - "Scope:" and what was read, such as "code read", "sync only, checked with git" or "delta since" a SHA, plus
+     what was left unread ("receipt print code not read");
+   - "Tests:" and "not run", or which ran against which backend; "CI:" and its state, when CI matters;
+   - the ticket key, and the acceptance criteria only when some rest on something else ("AC 2 and 4 rest on your
+     Staging checks"); for a sync or promotion, what it carries ("Carries #212 (LIB-80, LIB-84)").
+
+Example footer, as pasted:
+
+```markdown
+<sub>Checked at `7c3a9d1` · Scope: code read, barcode scanner not run · Tests: not run · LIB-77: AC 2, 4 and 5 rest on your Staging checks</sub>
+```
 
 Then remove the worktree: `git worktree remove <scratchpad>/pr-<n>`.
 
@@ -260,20 +300,29 @@ the code-smell baseline wherever they meet.
 
 ## Comment voice
 
-Every comment and summary speaks as the reviewer to a colleague whose work they respect: tentative, in plain language
-(`iso-plain-language` sets the style). The label carries the weight, so the words can stay soft.
+Every comment and summary speaks as the reviewer, to a colleague whose work they respect: warm, tentative, in plain
+language (`iso-plain-language` sets the style). The label carries the weight, so the words can stay soft. The tone
+is a friendly colleague's: thanks by first name, contractions, "Not a blocker, but …". No emoji, no slang.
 
-- **Observation, then suggestion.** Speak in the first person ("I noticed …", "I think …") and offer one fix as a
-  question the author can weigh: "Would it work to …?". Only `[blocking]` adds "Please …", after the observation.
+- **First person for the reviewer's actions and asks.** "I checked the sync rather than re-reading the code", "I'd
+  like to hear your take on …", "I didn't run the tests". "We" is fine for team agreements ("We agreed that …").
+- **Credit stays impersonal**, because the reviewer signs off on it but didn't form it: "It's helpful that …", "It
+  reads well that …", "Good call on …". Write "I like …" or "I liked …" only when the reviewer said it in their own
+  read (step 2) or the walkthrough, and keep their words.
+- **Observation, then suggestion.** State the observation plainly ("Cancelling a hold closes the dialog before …"),
+  then offer one fix as a question the author can weigh: "Would it work to …?", "Would X work as a follow-up?". Only
+  `[blocking]` adds "Please …", after the observation.
 - **The scenario first, in everyday words.** Say what the person using the product does and sees (in the profile's
   terms), with concrete inputs and numbers. Name at most one or two identifiers; the line link does the pointing.
 - **Short sentences.** One idea each, about 15–20 words, none over 25. Active voice, common words, periods in place
   of semicolons. One finding per comment, about 80 words at most. Longer reasoning stays in the walkthrough.
 - **`[question]` asks first, then explains** in a sentence or two why it matters.
-- An unverified finding says so in plain words: "I read the code and didn't run it." A problem that predates the PR
-  says "not introduced here".
-- Name a good decision once, in the summary, in plain words. Specific credit lands; generic praise does not.
-- The bracketed label opens every comment, unchanged.
+- An unverified finding says so in plain words: "Read from the code, not run." A problem that predates the PR says
+  "not introduced here".
+- Name a good decision once, in the summary, as a fact and its effect: "It's helpful that the loan is saved before
+  the request goes out, so a lost reply can never lend a copy twice." Specific credit lands; generic praise ("Nice
+  work") does not.
+- The bracketed label opens every comment, unchanged: bold in the summary, plain on inline comments.
 
 ### Examples (a library app)
 
@@ -284,8 +333,8 @@ Every comment and summary speaks as the reviewer to a colleague whose work they 
 > unmount, or mark it `'unknown'` so the sweeper releases it. A follow-up PR is fine.
 
 After:
-> [should fix] I think there's a way for a member to get stuck here. If they cancel a hold, the dialog closes before
-> the server confirms the cancel. The copy stays marked as reserved. When they open Holds again on that book, the app
+> [should fix] A member can get stuck here. If they cancel a hold, the dialog closes before the server confirms the
+> cancel. The copy stays marked as reserved. When they open Holds again on that book, the app
 > says "Copy already on hold", and only the nightly job clears it. Would it work to settle the copy when the cancel is
 > confirmed, even after the dialog closes? A follow-up PR is fine.
 
@@ -306,6 +355,18 @@ Summary, before:
 > move this head, so I'll re-approve after it lands.
 
 After:
-> Approved at 4d2c9e1. The promotion matches the release branch, and I found nothing that blocks the move. I liked
-> that a loan is saved before the checkout request goes out, so a lost reply can never lend a copy twice. I read the
-> code but didn't run the tests. #219 will move this head, so I'll approve again after it lands.
+> **[approved]** Thanks Sam! The promotion matches the release branch, and nothing blocks the move. It's helpful that
+> the loan is saved before the checkout request goes out, so a lost reply can never lend a copy twice. #219 will move
+> this head, so I'll approve again once it lands.
+>
+> <sub>Checked at `4d2c9e1` · Scope: loan, hold and barcode code read · Tests: not run · Carries #214, #216 (LIB-88)</sub>
+
+Summary with an open question and a colleague's point:
+> **[comment]** Thanks Priya! This does what LIB-91 asks, and the fixes from the earlier review hold. It reads well
+> that overdue fines and the receipt now use the same rounding, so the two always agree. Before I approve, I'd like to
+> hear your take on renewals during a hold (comment 1).
+>
+> +1 to Lee's question on fines from before the change. The ticket says new fines only, but the backfill touches
+> every open loan.
+>
+> <sub>Checked at `9b1e2f0` · Scope: code read, report export not read · Tests: not run · LIB-91</sub>

@@ -45,9 +45,9 @@ a fresh explanation, which frees room for a new concept.
 
 Show it before the usual briefing, in this shape:
 
-1. **The ticket in one picture.** Two or three sentences: who uses this (in the profile's terms), what they are trying
-   to do, what was missing or broken, and what changes for them after this PR. Add a metaphor here when the domain is
-   unfamiliar.
+1. **The ticket in one picture.** Who uses this (in the profile's terms) and what they are trying to do, in one or two
+   sentences, with a metaphor when the domain is unfamiliar. The briefing's plain-language summary covers what was
+   broken and what changes, so don't repeat it.
 2. **Concepts you'll meet in this diff.** Up to 4. For each: the term as the code spells it, a one-line plain meaning,
    a metaphor when it helps, the file where it lives, and the doc page to read later.
 3. **The route through the code.** One arrow chain from where the user acts to where the data lands (for example
@@ -88,6 +88,5 @@ inline and ticket comments) stays in the comment voice of `SKILL.md`.
 - <a term or behaviour the docs lack or contradict, with what the code says>
 ```
 
-Then offer, in one line, to save these notes to the reviewer's notes app if one is set up (for example a `vault`
-skill). A gap in the team docs is the reviewer's to raise: name it, and leave any change to the docs for them to ask
-for.
+Don't offer to save these notes anywhere else. A gap in the team docs is the reviewer's to raise: name it, and leave
+any change to the docs for them to ask for.

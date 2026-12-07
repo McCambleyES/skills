@@ -13,6 +13,7 @@ Claude Code skills I use day to day. Each folder under `skills/` is one skill.
 | [`minimal`](skills/minimal/SKILL.md) | Minimal, a flat, square, greyscale design system with black ink on white paper, 1px rules and colour only for meaning. Includes a kit for flows, journey maps and boards. |
 | [`pebble`](skills/pebble/SKILL.md) | Pebble (also called Heroesque), a soft light-first design system after HeroUI, with borderless shadow-lifted surfaces, large radii, pill buttons that press in and tinted status colours. |
 | [`project-update`](skills/project-update/SKILL.md) | Post a short status paragraph about a project on a repeating timer. |
+| [`radar`](skills/radar/SKILL.md) | Refresh a claude.ai page that lists your open Jira tickets and GitHub pull requests, sorted by what to do next, once or on a timer. |
 | [`shadcn-ui`](skills/shadcn-ui/SKILL.md) | shadcn/ui as a design system in plain CSS, with neutral tokens, 1px borders, faint shadows, Geist type and Lucide icons. |
 | [`update-skills-repo`](skills/update-skills-repo/SKILL.md) | Publish your own skills to a public GitHub skills repo, with proprietary information removed and this README kept current. |
 | [`vector`](skills/vector/SKILL.md) | Vector (also called Linearesque), a quiet dark-first design system with lit gradient borders, faint glows and two-tone icons. |
@@ -38,14 +39,19 @@ Run `git pull` in the clone to update.
 
 ## Before you use them
 
-- **claude.ai account.** `build-board`, `go-crazy`, `project-update` and `explain-with-slides` create or read claude.ai artifacts, so Claude Code must be signed in with a claude.ai account that has artifacts enabled.
+- **claude.ai account.** `build-board`, `go-crazy`, `project-update`, `explain-with-slides` and `radar` create or read claude.ai artifacts, so Claude Code must be signed in with a claude.ai account that has artifacts enabled.
 - **`vector` is the design system behind three skills.** `build-board`, `explain-with-slides` and `explainer-video` carry their own copies of its tokens, so they work without it. Install it to style other work in Vector, or to change Vector: its `SKILL.md` says how to pass a change on to the other three.
 - **`explain-with-slides` also carries Minimal's colours**, so it makes Minimal decks without the `minimal` skill installed.
 - **Changing a design system needs Python 3.** `vector`, `minimal`, `pebble` and `shadcn-ui` build their `tokens.css` from `tokens.json` with a Python script. Using them as they are needs nothing.
 - **`explainer-video` setup.** Needs Node and Chrome. Run `bash ~/.claude/skills/explainer-video/scripts/setup.sh` once.
 - **`minimal` has a claude.ai copy only its author can open.** Its `SKILL.md` asks you to keep a Design System artifact in step with the files. Skip that step, or point it at your own copy.
 - **Build boards.** Each person whose agent writes to a board needs Contributor or Editor access to that board's artifact.
-- **`go-crazy`, `project-update` and `human-code-review`** run only when you type `/go-crazy`, `/project-update` or `/human-code-review`. Claude won't start them on its own.
+- **`go-crazy`, `project-update`, `human-code-review` and `radar`** run only when you type `/go-crazy`, `/project-update`, `/human-code-review` or `/radar`. Claude won't start them on its own.
 - **`iso-plain-language` is used by other skills.** `human-code-review`, `explain-with-slides`, `explainer-video`, `project-update` and `update-skills-repo` load it, so install it with them.
 - **`human-code-review` setup.** It needs the `gh` CLI signed in, and Matt Pocock's `code-review` skill (`npx skills add mattpocock/skills`), which it calls for the standards and spec checks. Write your team's facts to `~/.claude/code-review-profile.md`: where your team docs live, your ticket key format, your risk tiers and which one gets the light review, your release branches, and any test caveats. Without that file, the skill asks for each fact when it needs it. It saves each review to `~/.claude/pr-reviews/`. With `--learn`, it builds its primer from your team docs, so name your glossary and architecture pages in the profile.
+- **`radar` setup.** It needs the `gh` CLI signed in and the Atlassian plugin for Claude Code, whose Jira tools it uses. To repeat on a timer, it also needs the `loop` skill. Then:
+  1. Write `~/.claude/radar-config.md` with one `key: value` line for each of these keys: `radar_page_url`, `radar_page_slug`, `jira_cloud_id`, `jira_browse_url` (for example `https://your-site.atlassian.net/browse/`), `ticket_key_prefix`, `reviewers_field` (your Jira Reviewers custom field, for example `customfield_10001`), `github_login`, `name_search` (your surname) and `code_review_rule` (where your team's review rule is written). `radar/REFRESH.md` says what each one is for.
+  2. Publish your own Radar page: run `python3 ~/.claude/skills/radar/scripts/wrap.py <file>.html` and publish that file as a claude.ai artifact with a database. Then put its link and slug in the config.
+
+  The page offers four design systems. Changing them needs Python 3 and the `minimal`, `pebble`, `shadcn-ui` and `vector` skills installed beside `radar`.
 - **`update-skills-repo` publishes to your own account.** It needs the `gh` CLI signed in and Python 3. It keeps its clone at `~/dev/skills` and pushes to `github.com/<your account>/skills`, creating that public repo on the first run. It never publishes skills you installed from other people's repos. To keep one of your own skills private, put an empty file named `.private` in its folder.
