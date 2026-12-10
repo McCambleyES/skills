@@ -1,0 +1,11 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Input — preview</title><link rel="stylesheet" href="../../tokens.css"><link rel="stylesheet" href="../bundle.css"><style>body{margin:0;padding:24px;}</style></head>
+<body class="nb">
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,280px));gap:24px">
+<div class="nb-field"><label class="nb-label" for="i-email">Email</label><input class="nb-input" id="i-email" type="email" placeholder="m@example.com"><p class="nb-field__desc">We'll never share your email.</p></div>
+<div class="nb-field"><label class="nb-label" for="i-fruit">Fruit</label><select class="nb-select" id="i-fruit"><option>Apple</option><option>Banana</option><option>Blueberry</option></select></div>
+<div class="nb-field"><label class="nb-label" for="i-user">Username</label><input class="nb-input" id="i-user" value="ab" aria-invalid="true"><p class="nb-field__error">Username must be at least 3 characters.</p></div>
+<div class="nb-field"><label class="nb-label" for="i-off">Disabled</label><input class="nb-input" id="i-off" placeholder="Email" disabled></div>
+<div class="nb-field" style="grid-column:1/-1"><label class="nb-label" for="i-msg">Your message</label><textarea class="nb-input" id="i-msg" placeholder="Type your message here."></textarea></div>
+</div>
+</body></html>
