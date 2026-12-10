@@ -1,7 +1,7 @@
 ---
 name: ski-patrol
 description: Sweep the open pull requests under a Jira ticket or epic for requested changes, settle each comment with the author (a light grill or a sign-off), push the fixes, then post replies and update GitHub and Jira on their yes.
-argument-hint: "<ticket or epic key, such as PROJ-104> [<repo>#<PR number>]"
+argument-hint: "<ticket or epic key, such as PROJ-104> [<repo>#<PR number>] [--must-fix] [--crew [<repo> ...]]"
 disable-model-invocation: true
 ---
 
@@ -14,7 +14,13 @@ grill** (it needs their call). Then the fixes go up, the replies go out, and Git
 
 The arguments are `$ARGUMENTS`: one ticket key, optionally followed by one PR as `<repo>#<number>` or its URL. With a
 PR, the run is **pinned**: the sweep covers only that PR, after checking its title carries the key. Empty: ask the
-author for the key.
+author for the key. Flags, anywhere in the arguments:
+
+- `--must-fix`: work only **must-fix** items (see step 3.5).
+- `--crew [<repo> ...]`: you are the **orchestrator**. Read `CREW.md` in this skill's folder now and follow it in place
+  of steps 2 to 6. Named repos limit the run to PRs in those repos.
+- `--report`: you are a **crew subagent** sent by an orchestrator. Read the "Crew subagent" section of `CREW.md` now;
+  it changes how every ⏸ works.
 
 ## Team profile
 
@@ -99,8 +105,16 @@ for the next.
      a log line).
    - **Grill**: anything else, including any item where you disagree with the reviewer.
    - **Question**: the reviewer asked something and wants an answer, not a code change.
+5. With `--must-fix`, mark each item **must-fix** or **deferrable**, and work only the must-fix ones from here on.
+   - **Must-fix**: labelled `[blocking]` or `[should fix]`, or unlabelled but reads that way: a defect, a broken
+     contract or acceptance criterion, a security, data or money-path risk, a test the reviewer wants before merge, or
+     a plain "please change this". A question counts when its answer could block the merge.
+   - **Deferrable**: labelled `[optional]`, `[nit]` or `[praise]`, or reads that way: "in a future ticket", "follow-up",
+     "non-blocking", "consider", "not for this PR", a matter of taste. When unsure, call it must-fix.
 
-Done when every open item sits in exactly one lane with its evidence.
+   List the deferrable items at the end of the run, one line each with its link, so the author can pull one back.
+
+Done when every open item sits in exactly one lane with its evidence (and, with `--must-fix`, its mark).
 
 ## 4. Work the items ⏸
 
