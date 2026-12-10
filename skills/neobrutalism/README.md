@@ -1,5 +1,11 @@
 Neobrutalism is a loud, flat interface system for product and marketing pages: 2px black borders, hard offset shadows with no blur, one bright main colour on a tint of itself, and bold type. Its tokens, components and star shapes come from [neobrutalism-components](https://github.com/ekmas/neobrutalism-components) by Samuel Breznjak (MIT licence, read 2026-12-10 at commit `d9bc689`), rewritten from Tailwind and React into plain CSS classes. The source ships a light theme only. The dark values here are the source's own, from its last version that had a dark mode.
 
+![A page in Neobrutalism: a side menu on the tinted ground, a main-colour banner with a star, neutral buttons and a bordered list with segmented toggles, on the white grid](examples/page-controls.png)
+
+![The same page showing a comparison table: main-colour header and summary rows, rating dots in palette colours and neutral badges](examples/page-table.png)
+
+Both pictures show one page built with this system, in the light theme and the default blue palette.
+
 ## Principles
 
 - **Everything has a border.** Every surface and control is outlined in 2px `border` (black). Nothing is separated by a soft shadow, a blur or a tone step alone.

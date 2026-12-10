@@ -21,6 +21,7 @@ Neobrutalism is a design system: every surface outlined in 2px black, one hard 4
 | `components/<Name>/preview.html` | A working example of each component. Open it in a browser. `Cover/preview.html` is the system's cover art. |
 | `stars/s1.svg` … `s40.svg`, `stars/README.md` | The 40 decorative star shapes, single-path, `fill="currentColor"`. |
 | `icons/*.svg`, `icons/README.md` | 18 Lucide stroke icons that inherit `currentColor`. |
+| `examples/*.png` | Two screenshots of a finished page, shown at the top of `README.md`. |
 | `LICENSES.md` | The MIT and ISC notices for the source and for Lucide. Keep it with any copy of this folder. |
 
 Components: Button, Card, ImageCard, Badge, Alert, Input (with select and textarea), Checkbox, RadioGroup, Switch, Slider, Tabs, Accordion, Table, Progress, DropdownMenu (with popover, tooltip and kbd), Dialog, Avatar, Marquee, Empty, Star (with sticker, eyebrow and grid).
