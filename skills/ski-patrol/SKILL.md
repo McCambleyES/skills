@@ -82,7 +82,9 @@ for the next.
 1. Make a worktree of the PR's head branch in the scratchpad: `git -C <checkout> fetch origin <headRefName>` then
    `git -C <checkout> worktree add <scratchpad>/ski-<n> <headRefName>` (checkout folder per the profile). All edits
    happen there. Read the repo's `AGENTS.md` and `CLAUDE.md`, and any team page for the repo the profile names.
-2. Read the ticket's description and acceptance criteria.
+2. Read the ticket's description and acceptance criteria, then its parent epic if it has one. List every link in both
+   as the PR's **sources**: specs, prototypes, decision records, design files and team docs. Open them later, per item,
+   in step 4.
 3. Build the **item list**: every open item from step 1.4, each with its author, link, file and line, and the code it
    points at, read in context. Split a comment that asks for two things into two items.
 4. Sort each item into one lane:
@@ -98,6 +100,13 @@ Done when every open item sits in exactly one lane with its evidence.
 ## 4. Work the items ⏸
 
 Present the lanes in order: already fixed, sign-off, question, grill.
+
+**Sources on demand.** Before you draft the answer to a question item or the recommendation for a grill item, open each
+source that covers what the item touches, and cite it there and in the reply where it helps the reviewer. The code
+says what was built; the sources say what was decided. Open each kind with its own tool: claude.ai artifacts with the
+artifacts tools, Figma files with the Figma tools, team docs from their local copy (paths per the profile). A source
+that won't open: say so in the item and ask the author, rather than filling the gap from the code. Sign-off and
+already-fixed items need no sources.
 
 - **Already fixed and sign-off:** one block each with the reviewer's words, the fix (hunk, or the hunk you propose) and
   a one-line draft reply. The author answers each with yes, an edit, or "grill me". Batch them: one message, numbered.
