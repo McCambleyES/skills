@@ -140,6 +140,10 @@ Every brief below carries the **merge-ready frame**: "Judge whether this PR is r
 expected answer. Raise only what clears the bar in the rating scale. End with one line: `merge-ready: yes|no —
 <reason>`." Paste the "Rating scale" section into each brief.
 
+On the payment path and the money-adjacent tier (per the profile), replace the frame's second sentence with: "This
+change moves money. Hunt for every way it can charge twice, charge wrong, lose a payment or lock an order. Report each
+one that clears the bar, however many there are."
+
 **Full path.** Run these in parallel, each told to work in the worktree:
 
 - **Standards and Spec.** Invoke the `code-review` skill. Tell it: the fixed point is the merge-base SHA; HEAD is the
@@ -156,7 +160,27 @@ expected answer. Raise only what clears the bar in the rating scale. End with on
   or schedules that start on an environment; new environment variables; schema or index versions; what reaches logs or
   error tracking. Flag any finding that is a product decision rather than a code defect. Also answer each of the
   reviewer's concerns below with a verdict (holds, does not hold, unclear) and the evidence. Reviewer's concerns:
-  <list>. Under 600 words."
+  <list>.
+
+  **Trace past the repo.** Where the change calls or serves another of the team's repos (GraphQL fields, REST shapes,
+  error codes, feature flags), read that repo on each release branch (per the profile), with `git show <ref>:<path>` in
+  its local clone or `gh api` if there is none, and say whether the contract matches on each. When a behaviour depends on a library, read that library's
+  source at the version the lockfile pins (`bundle show`, `node_modules/<pkg>`), and cite the file and line.
+
+  **Run what you can, locally only.** Follow the test caveats per the profile and name the backend each run calls; run
+  nothing that writes to a hosted environment. In the worktree:
+  1. Run the specs and suites the PR touches, and record counts (suites, examples, failures).
+  2. Run the type-check or lint at the head and at the merge-base. Report both error counts and any new error in a
+     changed file.
+  3. Check that each new or changed test can fail: in a scratch copy, revert the fix it guards and run it. A test that
+     stays green, or doesn't compile, or runs 0 examples, is a finding.
+  4. For each finding you can, write a scratch test or script that reproduces it, and mark that finding `proven
+  (reproduced)`. Keep scratch code out of the worktree's tracked files.
+  When a run is not possible (no setup, needs a hosted backend), say which and why.
+
+  **Scenarios carry numbers.** Give each scenario concrete inputs and the outcome they produce: amounts, counts,
+  timings, states (for example 'a $12 fine with $4 waived: the member pays the $8 shown, the paid sum reads 8 of 12,
+  and the loan never closes'). Under 900 words."
 - **Re-review only:** have the Correctness agent also go through the reviewer's earlier points one by one (fixed,
   partly fixed, still open, with the line), read the delta `git diff <last-reviewed-commit>..<head>`, and limit new
   findings to the delta plus `[blocking]` ones anywhere.
@@ -170,13 +194,16 @@ Done when every report is back with its `merge-ready` line.
 ## 4. Verify
 
 Open the code for every finding yourself. Keep a finding only when you can point to the line and the scenario holds.
-Drop findings a colleague already raised (note them under "already raised"), and findings tooling would catch. For
-each keeper, record:
+A finding a human colleague already raised goes under "already raised". A point a review bot (SonarCloud, an AI
+reviewer) raised is different: if it still holds at the head and you have checked it, keep it as an **agree line**
+for the summary, `I agree with <bot> on <the point in plain words> (<path>:<line>).`, and drop the rest. Drop findings
+lint or CI would catch. For each keeper, record:
 
 - the file and line at the head, and whether that line is inside the diff (only diff lines take inline comments on
   GitHub; the rest go in the summary body);
 - its label from the rating scale, checked against the bar there; convention findings keep only with a cited source;
-- evidence: `proven` or `unverified`, and what you did not check;
+- evidence: `proven (reproduced)` with the scratch test or command, `proven` (read the code path), or `unverified`,
+  and what you did not check;
 - **product question** or not. For each product question, suggest a route: `[question]` on the PR when the developer
   can plausibly decide it (copy, an edge-case default, a validation message), or a ticket comment to the ticket's
   reporter when it needs a product owner or a customer.
@@ -198,8 +225,11 @@ Show the reviewer, in this order:
 4. **Optional**, collapsed: the `[optional]` findings one line each, numbered `O1`, `O2` and on. The reviewer pulls
    the ones they want. The soft cap is 3: past 3, ask them for one line on why (for example, "same pattern in 6
    files") and record it.
-5. **Already raised** and **dropped** findings, one line each, so the reviewer can pull any back.
+5. **Agree lines** for review-bot points that still hold, and **already raised** and **dropped** findings, one line
+   each, so the reviewer can pull any back or cut any agree line.
 6. The deploy-effects checklist, one line, "none" items grouped.
+7. **What ran:** each command, its backend, and its result (counts, type-check head versus base, which tests were
+   shown able to fail), and what could not run and why.
 
 Ask the reviewer to decide each numbered finding: keep, edit (they give the words, the label or the change), or drop.
 Answer their questions as they come: show the call chain, open the file, explain the code. They decide; you inform.
@@ -213,6 +243,13 @@ First show the plain-language summary again, now checked against the analysis. C
 it merges as specced". Then mark each acceptance criterion met or not met. For each one not met, add one sentence:
 what is still broken, and what goes wrong for the person using the product if it ships that way. Every criterion met:
 say so in one line. Go mode shows this too.
+
+Give each criterion a status, `met`, `partly` or `not met`, and the `path:line` (or spec) that shows it. This list is
+posted in the summary (step 7), so the author and the release owner see what was checked.
+
+Ask the reviewer one style question here: **plain** (the default) or **labelled**. Plain posts no labels except
+`[blocking]`, and no thanks or credit sentence unless the reviewer wrote one. Labelled posts every label and the
+thanks, as in the examples under "Comment voice". The review file keeps every label either way, for the rollup.
 
 Then offer your read in one sentence from the kept findings, and ask the reviewer for the verdict:
 
@@ -232,7 +269,11 @@ later re-review can read it), then show the same content in chat:
 scale: v2
 
 ## Summary (paste into the review box)
-**[<approved|changes requested|comment>]** <note>
+<**[approved|changes requested|comment]**, labelled style only> <note>
+
+<acceptance criteria, one bullet each>
+
+<agree lines>
 
 <extra paragraphs, when they apply>
 
@@ -241,7 +282,7 @@ scale: v2
 ## Inline comments
 ### 1. <path>:<line>  [<label>]
 Link: https://github.com/<owner>/<repo>/pull/<n>/files#diff-<sha256 of path>R<line>
-<comment text, starting with the label>
+<comment text, starting with the label in labelled style, or with `[blocking]` only in plain style>
 
 ### 2. ...
 
@@ -263,22 +304,28 @@ Link: https://github.com/<owner>/<repo>/pull/<n>/files#diff-<sha256 of path>R<li
 
 Compute the link anchor with `printf '%s' '<path>' | shasum -a 256`.
 
-**The summary** has three parts, in the "Comment voice" below (examples there). The plain-language summary from
+**The summary** has up to five parts, in the "Comment voice" below (examples there). The plain-language summary from
 steps 2 and 6 stays with the reviewer and is not posted.
 
-1. **The note.** It opens with the verdict label, bold and lowercase: `**[approved]**`, `**[changes requested]**` or
-   `**[comment]**`. Then 2 to 5 sentences: thanks to the author by first name, what the change does or why it is
-   safe, one piece of specific credit, and what is still open, if anything. No SHA and no test status here; those go
-   in the footer.
-2. **Extra paragraphs**, one each, only when they apply: a finding that sits outside the diff (`path:line` plus the
+1. **The note.** Labelled style opens with the verdict label, bold and lowercase: `**[approved]**`,
+   `**[changes requested]**` or `**[comment]**`; plain style opens straight with the first sentence. Then 2 to 5
+   sentences: what you checked it against (ticket, sibling PR, which ref), what the change does or why it is safe, and
+   what is still open, naming the one point you'd want settled first. Labelled style adds thanks by first name and one
+   piece of specific credit. No SHA here; it goes in the footer.
+2. **Acceptance criteria**, from step 6: one bullet each, `<criterion>: <met|partly|not met> (<path:line>)`, with a
+   short clause when partly or not met. Leave it out for a sync, a promotion or a matching twin.
+3. **Agree lines**, from step 4, one per line.
+4. **Extra paragraphs**, one each, only when they apply: a finding that sits outside the diff (`path:line` plus the
    text); a for-later note in plain words, "Not a blocker, just for later: …", with no label; a "+1 to <name>'s
    question on …" that backs a colleague's open point; "I raised a product question on <ticket key>: <one line>.";
    on a re-review, the earlier points by number with their status.
-3. **The footer.** One line in `<sub>…</sub>`, its facts joined by ` · `. Include a fact only when it says something:
+5. **The footer.** One line in `<sub>…</sub>`, its facts joined by ` · `. Include a fact only when it says something:
    - "Checked at" and the short SHA in backticks (always);
    - "Scope:" and what was read, such as "code read", "sync only, checked with git" or "delta since" a SHA, plus
      what was left unread ("receipt print code not read");
-   - "Tests:" and "not run", or which ran against which backend; "CI:" and its state, when CI matters;
+   - "Tests:" and what ran, with counts and backend ("loan suites 6/84 pass, local"), or "not run" and why;
+     "Type-check:" head versus base when it ran ("40 at head, 40 at base, none in changed files"); "CI:" and its
+     state, when CI matters;
    - the ticket key, and the acceptance criteria only when some rest on something else ("AC 2 and 4 rest on your
      Staging checks"); for a sync or promotion, what it carries ("Carries #212 (LIB-80, LIB-84)").
 
@@ -305,7 +352,8 @@ Done when the file exists, the reviewer has the content in chat, the worktree is
 
 ## Rating scale
 
-Every finding and every posted comment starts with one label, bracketed and lowercase:
+Every finding carries one label, bracketed and lowercase. Posted comments show it in labelled style; plain style
+shows only `[blocking]` (step 6):
 
 - `[blocking]`: must change before merge. It breaks behaviour, money, data or security, or misses an acceptance
   criterion.
@@ -324,31 +372,56 @@ the code-smell baseline wherever they meet.
 
 ## Comment voice
 
-Every comment and summary speaks as the reviewer, to a colleague whose work they respect: warm, tentative, in plain
-language (`iso-plain-language` sets the style). The label carries the weight, so the words can stay soft. The tone
-is a friendly colleague's: thanks by first name, contractions, "Not a blocker, but …". No emoji, no slang.
+Every comment and summary speaks as the reviewer, to a colleague whose work they respect: direct, curious, in plain
+language (`iso-plain-language` sets the style). The evidence carries the weight: a comment the author can check in a
+minute gets acted on. Contractions are fine. No emoji, no slang, no praise for its own sake.
 
 - **First person for the reviewer's actions and asks.** "I checked the sync rather than re-reading the code", "I'd
   like to hear your take on …", "I didn't run the tests". "We" is fine for team agreements ("We agreed that …").
-- **Credit stays impersonal**, because the reviewer signs off on it but didn't form it: "It's helpful that …", "It
+- **Credit (labelled style only) stays impersonal**, because the reviewer signs off on it but didn't form it: "It's helpful that …", "It
   reads well that …", "Good call on …". Write "I like …" or "I liked …" only when the reviewer said it in their own
   read (step 2) or the walkthrough, and keep their words.
 - **Observation, then suggestion.** State the observation plainly ("Cancelling a hold closes the dialog before …"),
   then offer one fix as a question the author can weigh: "Would it work to …?", "Would X work as a follow-up?". Only
   `[blocking]` adds "Please …", after the observation.
-- **The scenario first, in everyday words.** Say what the person using the product does and sees (in the profile's
-  terms), with concrete inputs and numbers. Name at most one or two identifiers; the line link does the pointing.
-- **Short sentences.** One idea each, about 15–20 words, none over 25. Active voice, common words, periods in place
-  of semicolons. One finding per comment, about 80 words at most. Longer reasoning stays in the walkthrough.
+- **The scenario first, with numbers.** Say what the person using the product does and sees (in the profile's
+  terms), with the concrete inputs and the outcome they produce: amounts, counts, timings, states. Name every
+  identifier and `path:line` the author needs to follow the chain; the evidence is the point.
+- **Say how you know.** When you reproduced it, say how in one clause ("I reproduced it in a Jest harness with the
+  real HoldDialog"). When you read it in another repo or a library, name the ref or version and the line ("on the
+  API's production branch, `release_hold.rb` still has the release step commented out").
+- **Short sentences.** One idea each, about 15–20 words, none over 30. Active voice, periods in place of semicolons.
+  One finding per comment, up to about 150 words. Longer reasoning stays in the walkthrough.
 - **`[question]` asks first, then explains** in a sentence or two why it matters.
 - An unverified finding says so in plain words: "Read from the code, not run." A problem that predates the PR says
   "not introduced here".
-- Name a good decision once, in the summary, as a fact and its effect: "It's helpful that the loan is saved before
+- Labelled style: name a good decision once, in the summary, as a fact and its effect: "It's helpful that the loan is saved before
   the request goes out, so a lost reply can never lend a copy twice." Specific credit lands; generic praise ("Nice
   work") does not.
 - The bracketed label opens every comment, unchanged: bold in the summary, plain on inline comments.
 
-### Examples (a library app)
+### Plain style (a library app)
+
+Inline:
+> A member can get stuck with a copy reserved. With a hold on copy 3 of a book, cancelling closes the dialog before
+> `HOLD_RELEASED` comes back (`handleHoldCancel`, line 412), so copy 3 stays `'reserved'`. Reopening Holds then shows
+> "Copy already on hold" until the nightly job at 02:00. I reproduced it in a Jest harness with the real `HoldDialog`.
+> Would it work to settle the copy on a confirmed cancel even after the dialog unmounts, or mark it `'unknown'` so the
+> sweeper releases it?
+
+Summary:
+> I read this at `9b1e2f0` against LIB-91 and the API side in #212. Fines and the receipt now share one rounding, and
+> the earlier points hold. The one I'd want settled first is renewals during a hold (comment 1).
+>
+> - Overdue fines round to the cent: met (`fines.ts:44`, `fines.test.ts:12`)
+> - Receipt matches the fine: met (`Receipt.tsx:88`)
+> - Backfill only touches new fines: partly. It reads every open loan (`backfill.rb:20`)
+>
+> I agree with sonarqubecloud on the unused `fineCache` export (`fines.ts:9`).
+>
+> <sub>Checked at `9b1e2f0` · Scope: code read, report export not read · Tests: fines suites 4/38 pass, local · Type-check: 12 at head, 12 at base · LIB-91</sub>
+
+### Labelled style examples (a library app)
 
 `[should fix]`, before:
 > [should fix] Cancelling a pending hold calls `onClose()` straight away (`handleHoldCancel`, line 412), so
