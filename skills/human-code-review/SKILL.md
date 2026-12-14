@@ -25,7 +25,7 @@ The arguments are `$ARGUMENTS`: a PR and, optionally, a flag. One PR per session
   - Step 2: give the briefing, then carry on without waiting, as if the reviewer had answered "go". The reviewer's
     concerns list is "go". A matching twin still stops for the reviewer's yes.
   - Step 3: tell every subagent to report only `[blocking]` and `[should fix]` findings, and a `[question]` only when
-    its answer could make it `[blocking]`. Skip the smell baseline.
+    its answer could make it `[blocking]`. Skip the smell baseline. This includes the Verification and Risk agents.
   - Step 5: show only those findings. Leave out the optional list; list the rest under "not posted" in step 7 by
     count only. Every other ⏸ (the walkthrough decisions and the verdict) still waits for the reviewer.
 - Empty: ask the reviewer which PR.
@@ -35,8 +35,9 @@ The arguments are `$ARGUMENTS`: a PR and, optionally, a flag. One PR per session
 ## Team profile
 
 Read `~/.claude/code-review-profile.md` first. It names the reviewer, the team's docs, the evidence rules, the ticket
-key format and tracker, the risk tiers (and which one takes the light path), the release branches, git traps, extra
-convention sources, who sees a defect in product terms, test caveats, and where to propose the rating scale. Each step
+key format and tracker, the risk tiers (which one takes the light path, and each tier's risk brief), the release
+branches, git traps, extra convention sources, known-issues sources, glossary sources, who sees a defect in product
+terms, test caveats, and where to propose the rating scale. Each step
 below that needs one of these says "per the profile". No profile: ask the reviewer for each fact as a step needs it,
 and offer to save the answers there.
 
@@ -101,7 +102,8 @@ Then:
 
 - The ticket's acceptance criteria as a list.
 - **Reading order** (see below).
-- **Risk tier** and **path** (light or full), with any extra review the tier requires per the profile.
+- **Risk tier** and **path** (light or full), with any extra review the tier requires per the profile, and whether
+  the Risk agent will run in step 3 (it runs when the tier has a risk brief in the profile).
 - Who else has reviewed, what they raised and what is still open, so the reviewer does not repeat a colleague's point.
 - Re-review: the commits since their last review and their earlier points, numbered.
 
@@ -136,13 +138,9 @@ person ("Comment voice"). Their first read is where their learning happens; give
 
 ## 3. Analyze
 
-Every brief below carries the **merge-ready frame**: "Judge whether this PR is ready to merge. Zero findings is an
+Every brief below except Verification carries the **merge-ready frame**: "Judge whether this PR is ready to merge. Zero findings is an
 expected answer. Raise only what clears the bar in the rating scale. End with one line: `merge-ready: yes|no —
 <reason>`." Paste the "Rating scale" section into each brief.
-
-On the payment path and the money-adjacent tier (per the profile), replace the frame's second sentence with: "This
-change moves money. Hunt for every way it can charge twice, charge wrong, lose a payment or lock an order. Report each
-one that clears the bar, however many there are."
 
 **Full path.** Run these in parallel, each told to work in the worktree:
 
@@ -150,7 +148,10 @@ one that clears the bar, however many there are."
   worktree's head; run git with `git -C <worktree>`; the spec is the ticket file from step 1 (or "no spec"); skip its
   tracker setup. Add to both sub-agent briefs the merge-ready frame, and to the Standards brief: "Rate baseline smells
   `[optional]`. Where a documented repo standard covers the same ground, the repo standard wins and the smell drops. A
-  convention finding cites its source as listed under 'Convention sources'."
+  convention finding cites its source as listed under 'Convention sources'. Check new or changed user-facing text (UI
+  copy, error and validation messages, emails, receipts) for spelling, terms consistent with <glossary sources per
+  the profile>, and leftover placeholders. Rate these `[optional]` unless the text is wrong or misleads the person
+  who reads it."
 - **Correctness.** A subagent with a fresh context and this brief: "Read the diff `git -C <worktree> diff
   <merge-base>...HEAD` and trace each changed path into its callers, callees and the data it touches, outside the diff
   too. Look for behaviour that breaks: wrong results, failure and timeout paths, races, stale state, money or data
@@ -167,6 +168,18 @@ one that clears the bar, however many there are."
   its local clone or `gh api` if there is none, and say whether the contract matches on each. When a behaviour depends on a library, read that library's
   source at the version the lockfile pins (`bundle show`, `node_modules/<pkg>`), and cite the file and line.
 
+  **History of the changed lines.** For each changed hunk, run `git -C <worktree> log -L <start>,<end>:<path>
+  <merge-base>` and look for earlier commits that fixed a bug there. A change that undoes or weakens such a fix is a
+  finding; cite the old commit. Read the known-issues sources per the profile and say which, if any, the change
+  touches.
+
+  **Scenarios carry numbers.** Give each scenario concrete inputs and the outcome they produce: amounts, counts,
+  timings, states (for example 'a $12 fine with $4 waived: the member pays the $8 shown, the paid sum reads 8 of 12,
+  and the loan never closes'). You run nothing; a Verification agent runs the suites in parallel. Under 900 words."
+- **Verification.** A subagent with a fresh context and this brief: "You don't hunt for findings; you run the
+  checks that prove or disprove them. Work in the worktree, against the diff `git -C <worktree> diff
+  <merge-base>...HEAD`.
+
   **Run what you can, locally only.** Follow the test caveats per the profile and name the backend each run calls; run
   nothing that writes to a hosted environment. In the worktree:
   1. Run the specs and suites the PR touches, and record counts (suites, examples, failures).
@@ -174,22 +187,25 @@ one that clears the bar, however many there are."
      changed file.
   3. Check that each new or changed test can fail: in a scratch copy, revert the fix it guards and run it. A test that
      stays green, or doesn't compile, or runs 0 examples, is a finding.
-  4. For each finding you can, write a scratch test or script that reproduces it, and mark that finding `proven
+  4. For any failure you meet while running, write a scratch test or script that reproduces it, and mark it `proven
   (reproduced)`. Keep scratch code out of the worktree's tracked files.
-  When a run is not possible (no setup, needs a hosted backend), say which and why.
-
-  **Scenarios carry numbers.** Give each scenario concrete inputs and the outcome they produce: amounts, counts,
-  timings, states (for example 'a $12 fine with $4 waived: the member pays the $8 shown, the paid sum reads 8 of 12,
-  and the loan never closes'). Under 900 words."
+  When a run is not possible (no setup, needs a hosted backend), say which and why. Report each command, its backend
+  and its result, plus the setup a later scratch reproduction needs (commands, env, seed). Under 600 words."
+- **Risk (only when the tier has a risk brief in the profile).** A subagent with a fresh context, the merge-ready
+  frame and this brief: "Read the diff `git -C <worktree> diff <merge-base>...HEAD` and the code around it. Report
+  only findings inside this risk brief: <the tier's risk brief per the profile>. Report each one that clears the bar,
+  however many there are, each with a concrete scenario with numbers, the file and line, a label and `proven` or
+  `unverified`. Under 700 words."
 - **Re-review only:** have the Correctness agent also go through the reviewer's earlier points one by one (fixed,
   partly fixed, still open, with the line), read the delta `git diff <last-reviewed-commit>..<head>`, and limit new
   findings to the delta plus `[blocking]` ones anywhere.
 
-**Light path.** One subagent with the Correctness brief above, extended: "Also check the diff against the repo's
+**Light path.** One subagent with the Correctness brief above, minus its "You run nothing" sentence, plus the
+Verification brief's "Run what you can" block (step 4 there covers its own findings too), extended: "Also check the diff against the repo's
 documented standards (its `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` and lint configs) and the ticket file, and apply
 the smell baseline in `~/.claude/skills/code-review/SKILL.md` (step 3) at `[optional]`, where the repo standard wins."
 
-Done when every report is back with its `merge-ready` line.
+Done when every report is back, each finding-hunting one (not Verification) with its `merge-ready` line.
 
 ## 4. Verify
 
@@ -197,7 +213,9 @@ Open the code for every finding yourself. Keep a finding only when you can point
 A finding a human colleague already raised goes under "already raised". A point a review bot (SonarCloud, an AI
 reviewer) raised is different: if it still holds at the head and you have checked it, keep it as an **agree line**
 for the summary, `I agree with <bot> on <the point in plain words> (<path>:<line>).`, and drop the rest. Drop findings
-lint or CI would catch. For each keeper, record:
+lint or CI would catch. For each Correctness or Risk finding still `unverified` that a test could show, try a
+scratch reproduction now, using the setup the Verification report gives, and upgrade it to `proven (reproduced)` when
+it fails as the scenario says. For each keeper, record:
 
 - the file and line at the head, and whether that line is inside the diff (only diff lines take inline comments on
   GitHub; the rest go in the summary body);
@@ -228,7 +246,8 @@ Show the reviewer, in this order:
 5. **Agree lines** for review-bot points that still hold, and **already raised** and **dropped** findings, one line
    each, so the reviewer can pull any back or cut any agree line.
 6. The deploy-effects checklist, one line, "none" items grouped.
-7. **What ran:** each command, its backend, and its result (counts, type-check head versus base, which tests were
+7. **What ran** (from the Verification report, or the light-path agent, plus your step 4 reproductions): each
+   command, its backend, and its result (counts, type-check head versus base, which tests were
    shown able to fail), and what could not run and why.
 
 Ask the reviewer to decide each numbered finding: keep, edit (they give the words, the label or the change), or drop.
