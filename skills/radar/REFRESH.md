@@ -19,6 +19,10 @@ Read `~/.claude/radar-config.md` first. It holds Jake's private settings as `key
 | `approvals_needed` | How many approvals a PR needs before it merges |
 | `approvals_enough` | How many approvals make a PR without a money or payment label reviewed enough, while another reviewer is still asked |
 | `my_areas` | The repos and products Jake owns or works in most |
+| `team_<slug>` | One per person on the Team section, in page order: `Display name \| Jira accountId \| GitHub login` |
+| `github_org` | The GitHub organization the team summaries search for each person's PRs |
+| `team_lookback_days` | How many days of merged PRs the team summaries cover |
+| `team_ticket_days` | The team summaries cover only tickets updated in this many days |
 
 The Radar document is collection `radar`, doc_id `current`. If the config is missing, stop and report that as the one line.
 
@@ -28,146 +32,170 @@ Run `gh` commands strictly one at a time: wait for each to return before startin
 
 ## Fresh data every run
 
-Build every item from what you fetched in this run. The previous document tells you only four things: which ids are new (`isNew`), each item's previous `action`, `tier`, `url` and `waitingSince` (for scoring in step 5), and the blocks to fall back on when a source fails (step 7). Never copy an item, or any of its fields, from it into the new document, even when the item looks unchanged:
+Build every item from what you fetched in this run. The previous document tells you only these things: which ids are new (`isNew`), each item's previous `action` and `flags` (for step 3's partial-refresh rule), the blocks to fall back on when a source fails (step 7), and each team member's previous summary and `inputs` (step 5). Never copy an item, or any of its fields, from it into the new document, even when the item looks unchanged:
 
-- **Jira:** write every field of every open ticket (title, priority, `waitingSince`, `lastWho`, `lastAt`, `createdAt`, action, tier and reason) from this run's search results and comments.
+- **Jira:** write every field of every open ticket (title, priority, `waitingSince`, `lastAt`, `createdAt`, action, tier and reason) from this run's search results and comments.
 - **GitHub:** write every PR's search fields (title, `createdAt` and URL) from this run's search, and run `gh pr view` for every open PR, including those whose `updatedAt` has not changed. Skipping a PR because it looks unchanged is not allowed.
-- **The one exception:** when a GitHub call fails with HTTP 403 or 429, follow step 3's partial-refresh rules for the PRs it left without view data. That is the only time a PR's action or reason may come from the previous document.
+- **The one exception:** when a GitHub call fails with HTTP 403 or 429, follow step 3's partial-refresh rules for the PRs it left without view data. That is the only time a PR's action, reason or flags may come from the previous document.
 
 ## Steps
 
 ### 1. Clock and previous run
 
-- Run `date -u '+%Y-%m-%dT%H:%M:%SZ'` (the **stamp**), `date '+%Y-%m-%d %H:%M %Z'` (the **stamp label**) `date -v-1d '+%Y-%m-%dT%H:%M:%S%z'` (the 24-hour **cutoff**) and `date '+%Y-%m-%d'` (the **day**, Jake's local date).
-- `ArtifactData` `get` the Radar document. Keep its `version` for the write in step 6. Collect every item `id` in `jira.items` and `github.items` as the **previous set**, keeping each previous item's `action`, `tier`, `url` and `waitingSince` for step 5. Keep each source block for the failure fallback in step 7, and keep the document's `score` block for step 5. A missing document means an empty previous set, no score block and no version.
+- Run `date -u '+%Y-%m-%dT%H:%M:%SZ'` (the **stamp**), `date '+%Y-%m-%d %H:%M %Z'` (the **stamp label**) and `date '+%Y-%m-%d'` (the **day**, Jake's local date).
+- `ArtifactData` `get` the Radar document. Keep its `version` for the write in step 6. Collect every item `id` in `jira.items` and `github.items` as the **previous set**, keeping each previous item's `action` and `flags`. Keep each source block for the failure fallback in step 7, and keep its `team` block for step 5. A missing document means an empty previous set and no version. Ignore any `score` block or `closed` lists in it: the page no longer uses them, and step 6 leaves them out.
 
-Done when you have the stamp, stamp label, cutoff, day, previous set, previous score block and version (or know the document or its score block is missing).
+Done when you have the stamp, stamp label, day, previous set and version (or know the document is missing).
 
 ### 2. Jira
 
-Call `atlassianUserInfo` for Jake's accountId. Then run two searches with `searchJiraIssuesUsingJql`, paging with `nextPageToken` until `isLast` is true:
+Call `atlassianUserInfo` for Jake's accountId. Then run one search with `searchJiraIssuesUsingJql`, paging with `nextPageToken` until `isLast` is true:
 
 - **Open:** `(assignee = currentUser() OR reporter = currentUser() OR watcher = currentUser() OR cf[<reviewers_field number>] = currentUser() OR text ~ "<name_search>") AND statusCategory != Done ORDER BY updated DESC`, with `fields`: `["summary","status","priority","duedate","labels","assignee","reporter","issuetype","created","updated","comment","<reviewers_field>"]` and `maxResults: 100`. `<reviewers_field>` is the ticket's **Reviewers** field: the people asked to review its pull request who have not approved yet. The tool returns it as `fields.customFields.Reviewers.value`, a list of users.
-- **Closed:** the same clause with `statusCategory = Done AND statusCategoryChangedDate >= -24h`, fields `["summary","status","assignee","updated"]`.
 
 For each open ticket, note why it matched (assignee, reporter, reviewer, watcher, or named in text) and whether Reviewers lists Jake or anyone else, keep its priority name (`priority.name`, such as Highest or Medium), and read its last three comments: who wrote each, when, and whether the newest one asks Jake something or names him.
 
-Done when every open ticket has its match reason and comment reading, and both searches reached `isLast`.
+Done when every open ticket has its match reason and comment reading, and the search reached `isLast`.
 
 ### 3. GitHub
 
-Three searches, each `--limit 100`, run in this order, one after another:
+Two searches, each `--limit 100`, run in this order, one after another:
 
 - `gh search prs --involves=@me --state=open --json number,title,url,repository,author,isDraft,createdAt,updatedAt,labels`
 - `gh search prs --review-requested=@me --state=open --json number,url,repository`
-- `gh search prs --involves=@me --closed=">=<cutoff date YYYY-MM-DD>" --json number,title,url,repository,closedAt` (keep only those closed after the full cutoff)
 
-Then, for every open PR, changed or not, one at a time: `gh pr view <url> --json author,headRefName,reviewDecision,reviewRequests,latestReviews,statusCheckRollup,mergeable,comments,labels,additions,deletions,changedFiles`.
+Then, for every open PR, changed or not, one at a time: `gh pr view <url> --json author,headRefName,reviewDecision,reviewRequests,latestReviews,statusCheckRollup,mergeable,comments,labels,additions,deletions,changedFiles,commits --jq '{lastCommitAt: .commits[-1].committedDate} + del(.commits)'`. The `--jq` keeps only the newest commit's time (`lastCommitAt`), which step 4 needs for Re-review, instead of every commit.
 
 Collect each PR's **tickets**: every distinct `<ticket_key_prefix>-<digits>` key, case ignored and written in capitals, found in its title or its branch name (`headRefName`), title first. Leave out keys that appear only in the description (`body`): descriptions list related and released tickets, and the page would link and fold every one of them. The page uses these keys to link a PR to its ticket and to fold a ticket and its PR into one entry. Work out `tickets` afresh on every run and never copy them from the previous document. For a PR without view data this run, for whatever reason, take keys from its title alone.
 
 If a `gh` call returns HTTP 403 or 429, make no more `gh` calls this run, and keep whatever already succeeded:
 
 - **The open search failed:** GitHub fails as a whole (step 7).
-- **Only the review-requested search, the closed search or some `pr view` calls failed:** carry on with what you fetched. Take `closed` from the previous document if the closed search failed. For a PR missing its view data, classify it from its search fields, reuse its action from the previous document if it is there, and end its reason with "Details not refreshed." Set `github.ok` to `true` and `github.error` to `"Partly refreshed at <stamp label>: <what failed> (<short error>)."`. The page shows that as a quiet note, with no failure banner.
+- **Only the review-requested search or some `pr view` calls failed:** carry on with what you fetched. For a PR missing its view data, classify it from its search fields, reuse its action and flags from the previous document if it is there, and end its reason with "Details not refreshed." Set `github.ok` to `true` and `github.error` to `"Partly refreshed at <stamp label>: <what failed> (<short error>)."`. The page shows that as a quiet note, with no failure banner.
 
 Done when every open PR has its view data and its tickets, or the failure is handled as above.
 
 ### 4. Classify each open item
 
-Give each item one **action** and one **tier**. The first matching action wins.
+Give each item one **action**, one **tier** and its **flags**. The first matching action wins. The page shows the action as the card's one action pill and the flags as up to two reason pills, and shows the reason only on hover, so keep the reason to one short sentence.
 
-**Reviewed enough: check this first.** The score rewards reviews, so never offer Jake a review that the PR no longer needs. A PR that asks Jake to review (he is in `reviewRequests`, or it matched the review-requested search) is **reviewed enough** when no reviewer's latest review is `CHANGES_REQUESTED` and either:
+**Reviewed enough: check this first.** Never offer Jake a review that the PR no longer needs. A PR that asks Jake to review (Review requested or Re-review below) is **reviewed enough** when no reviewer's latest review is `CHANGES_REQUESTED` and either:
 
 - it has `<approvals_needed>` approvals, counting each reviewer in `latestReviews` whose state is `APPROVED`, or
 - it has `<approvals_enough>` or more, carries no label containing `money` or `payment`, and someone other than Jake is still in `reviewRequests`. A PR needs `<approvals_needed>` approvals to merge, so when Jake is the only reviewer still asked, his review is still needed.
 
-Keep a reviewed-enough PR as Review requested only when you judge that Jake should still look. Start its reason with "Reviewed enough (<n> approvals). Kept: <why>." Grounds for keeping it:
+Keep a reviewed-enough PR as Review requested or Re-review only when you judge that Jake should still look. Start its reason with "Reviewed enough (<n> approvals). Kept: <why>." Grounds for keeping it:
 
 - It is in `<my_areas>`.
 - It is on the payment path and is large (as a guide, over 400 changed lines) or changes the core of card, gateway or refund handling.
 - A comment asks Jake by name for his review.
 - Jake reviewed it before and the author asked him again.
 
-A reviewed-enough PR that you do not keep stays on the list, so Jake never loses sight of it. Ignore the review request and classify the PR by the other GitHub actions, which makes it FYI unless another action fits. Start its reason with "Reviewed enough (<n> approvals); no review needed from you." FYI is low tier and scores nothing, so the list shows the PR without rewarding another review.
+A reviewed-enough PR that you do not keep stays on the list, so Jake never loses sight of it. Ignore the review request and classify the PR by the other GitHub actions, which makes it FYI unless another action fits. Start its reason with "Reviewed enough (<n> approvals); no review needed from you."
 
-Treat its ticket the same way. For a ticket in Code Review whose Reviewers lists Jake, find the PR that carries its key among this run's PRs. If that PR is reviewed enough and not kept, ignore Reviewers for this ticket and classify it by the other Jira actions, FYI if none fits, with the same start to its reason. If no PR carries the key, classify the ticket as usual.
+**Review asks come only from GitHub.** Jake has a review to do only when a PR asks him (he is in its `reviewRequests`, or it matched the review-requested search). The Jira Reviewers field never makes Jake a reviewer: a ticket whose Reviewers lists Jake but whose PR does not ask him is classified by the other Jira actions, FYI if none fits. A ticket whose PR does ask him folds into that PR's entry as usual, and the PR carries the review.
 
 **Jira actions**
 1. **Reply**: the newest comment is by someone else and asks Jake something or names him, and Jake hasn't commented since.
-2. **Review or test**: the status is Code Review and Reviewers lists Jake. In any other status, ignore Reviewers: names are often left there after the review.
+2. **Review or test**: the status is Code Review and the PR that carries the ticket's key asks Jake to review (Review requested or Re-review). Reviewers listing Jake does not count on its own.
 3. **Waiting on others**: the status is Code Review, Jake is the assignee, and Reviewers lists someone. At Code Review the assignee is the author, and the listed reviewers hold the next move.
 4. **Do the work**: Jake is the assignee. For a ticket in Code Review with Reviewers empty, his move is to name reviewers, or to move the ticket on once two have approved.
-5. **Review or test**: the status names a review or QA stage, and Jake is named as reviewer or tester in the ticket or its comments.
+5. **Review or test**: the status names a QA or testing stage, and Jake is named as tester in the ticket or its comments. Being named as a code reviewer does not count.
 6. **Waiting on others**: Jake is the reporter or wrote the newest comment, and someone else holds the next move.
 7. **FYI**: everything else (watcher or named in text only).
 
 Actions 2 to 4 follow the team's Code Review rule (`<code_review_rule>`).
 
 **GitHub actions**
-1. **Review requested**: Jake is in `reviewRequests`, or matched the review-requested search.
-2. **Fix your PR**: Jake is the author and any of these is true: `reviewDecision` is `CHANGES_REQUESTED`, a check in `statusCheckRollup` failed, or `mergeable` is `CONFLICTING`.
-3. **Reply**: the newest comment or review is by someone else, mentions `@<github_login>` or answers Jake, and Jake hasn't replied since.
-4. **Waiting on reviewers**: Jake is the author, with no blocker above.
-5. **FYI**: everything else.
+1. **Re-review**: Jake is not the author, he has a review in `latestReviews`, and either he is in `reviewRequests` again (asked back), or his latest review is `CHANGES_REQUESTED` or `COMMENTED` and `lastCommitAt` is later than its `submittedAt` (the author pushed after his comments). New commits after an approval alone do not ask him back.
+2. **Review requested**: Jake is in `reviewRequests`, or matched the review-requested search.
+3. **Fix your PR**: Jake is the author and any of these is true: `reviewDecision` is `CHANGES_REQUESTED`, a check in `statusCheckRollup` failed, or `mergeable` is `CONFLICTING`.
+4. **Reply**: the newest comment or review is by someone else, mentions `@<github_login>` or answers Jake, and Jake hasn't replied since.
+5. **Waiting on reviewers**: Jake is the author, with no blocker above.
+6. **FYI**: everything else.
+
+**Last reviewer.** Set `lastReviewer` to `true` on a Review requested or Re-review PR when Jake is the only person left in `reviewRequests` and the PR has fewer than `<approvals_needed>` approvals: nobody else can unblock it. The page adds an exclamation mark to its action pill (Review!). Every other item gets `false`.
+
+**Flags** (GitHub items; Jira items get `[]`). List every one that is true, in this order. The page shows at most two, and adds Stale itself from `lastAt` (no activity for 7 days), so never write Stale:
+- `"Changes requested"`: `reviewDecision` is `CHANGES_REQUESTED`.
+- `"CI failing"`: a check in `statusCheckRollup` failed.
+- `"Conflict"`: `mergeable` is `CONFLICTING`.
+- `"Draft"`: `isDraft` is true.
+
+Flags are facts about the PR, so write them whatever the action is.
 
 **Tiers**
 - **high**: any of these.
   - A Jira priority of Highest or Blocker.
   - Due today, overdue, or due within 2 days.
   - A label containing `money` or `payment`.
-  - An action of Reply or Review requested that has been waiting over 2 days.
+  - An action of Reply, Review requested or Re-review that has been waiting over 2 days.
   - An action of Fix your PR.
 - **low**: an action of FYI or Waiting on others or Waiting on reviewers, or no activity for over 14 days.
 - **medium**: everything else.
 
 You may move an item one tier, saying why in its reason ("Bumped: release blocker per comment"). Ground every reason in what the item says.
 
-Done when every open item has an action, a tier and a one-line reason drawn from its data.
+Done when every open item has an action, a tier, `lastReviewer`, its flags and a one-line reason drawn from its data.
 
-### 5. Score the day
+### 5. Team summaries
 
-The page shows a daily score and a year heatmap from the document's `score` block: `{ "date", "cleared", "history" }`. Points are worked out by the page (high 3, medium 2, low 1), so store tiers, not points.
+The page's Team section gives each person in the `team_<slug>` config lines a short plain-language summary of what they are working on. It is read-only like the rest of the run, and it is separate from Jake's own items and never changes them.
 
-1. **Roll over.** Start from the previous score block, or `{ "date": <day>, "cleared": [], "history": [] }` if it is missing. If its `date` differs from the day, append `{ "date": <its date>, "pts": <sum of its cleared points> }` to `history`, then set `date` to the day and `cleared` to `[]`. Keep only the last 371 entries of `history`, oldest first.
-2. **Find what Jake cleared since the last run.** Only a previous item whose previous action was actionable (anything except FYI, Waiting on others and Waiting on reviewers) can count. The points are for what Jake did, so the test depends on whose work the item was.
+**Gather, for every person.** Work out the **since** date: the day minus `<team_lookback_days>` days (`date -v-<n>d '+%Y-%m-%d'`).
 
-   **Jake's own work** (previous action Do the work or Fix your PR) counts when either:
-   - it finished: it is in this run's `closed` list for its source, or a lookup (below) shows it Done, merged or closed, or
-   - it is still open, its new action is FYI, Waiting on others or Waiting on reviewers, and, for Do the work, Jake is still the assignee or has commented since its previous `waitingSince`.
+- **Jira:** one search for everyone, paging to `isLast`: `assignee in (<every accountId>) AND (statusCategory != Done OR updated >= -<team_ticket_days>d) ORDER BY updated DESC`, fields `["summary","status","assignee","priority","updated"]`, `maxResults: 100`. Split the results by assignee. This takes every open ticket, whatever its status (To Do, In Progress, Code Review, QA), plus tickets finished in the last `<team_ticket_days>` days.
+- **GitHub:** two searches per person, one at a time like every `gh` call:
+  - `gh search prs --owner <github_org> --author <login> --state open --limit 30 --json number,title,url,repository,isDraft,updatedAt`
+  - `gh search prs --owner <github_org> --author <login> --merged-at ">=<since>" --limit 30 --json number,title,url,repository,closedAt`
 
-   **Jake's move on someone else's work** (previous action Reply, Review requested or Review or test) counts only when the item is no longer waiting on him (finished, gone, or a new action of FYI, Waiting on others or Waiting on reviewers) and it shows his move, made since its previous `waitingSince`:
-   - **Reply:** a comment or review by Jake.
-   - **Review requested:** a review by Jake in the PR's `latestReviews`. An approval with no comment counts: it is listed there with an empty body.
-   - **Review or test:** a review by Jake on the PR that carries the ticket's key, or a comment by Jake on the ticket.
+  If a `gh` call returns HTTP 403 or 429, stop GitHub calls as step 3 says and treat every person not yet fetched as failed below.
 
-   An item that finished without Jake's move scores nothing: a PR that merged while he was still asked to review, or a ticket closed before he replied.
+For each person build **inputs**: a sorted list of strings, one per ticket (`ABC-123:<status name>`) and one per PR (`owner/repo#42:open`, `:draft` or `:merged`).
 
-   **Being taken off an item is not clearing it.** When Jake is no longer the assignee, no longer in Reviewers or no longer in the PR's requested reviewers, whether he removed himself or someone else did, and his move is not on record, the item scores nothing. The same holds for an item step 4 reclassified as reviewed enough.
+**Write only what changed.** Find the person in the previous `team.people` by `name`. If their previous `inputs` equal this run's exactly, copy their previous `summary` and `writtenAt` unchanged. Otherwise write a new summary and set `writtenAt` to the stamp. This is the one place the previous document's text may be reused, because the work behind it has not changed.
 
-   **Lookups.** Run one only when a previous actionable item needs data that this run did not fetch:
-   - A PR that is closed or gone from the open search: `gh pr view <its previous url> --json state,latestReviews,comments`.
-   - A ticket that is closed or gone from the open search: `getJiraIssue` for its status and assignee, and `listJiraIssueComments` when the test needs Jake's comment.
-   - The PR for a Review or test ticket, when this run's open and closed PRs do not carry its key: `gh search prs <KEY> --reviewed-by=@me --json number,url,repository`. The search has no state filter, so it finds merged PRs too. Then `gh pr view` each hit as above.
+**How to write a summary.** 3 to 5 sentences, about 60 to 110 words, in plain language for a manager who knows the products but not the code:
 
-   A gone item whose lookup shows it still open was taken off Jake. If a lookup fails, the item does not count.
-3. Add each cleared item to `cleared` as `{ "src": "jira" | "github", "id", "title", "tier": <its previous tier>, "at": <stamp> }`. Skip an `id` already in today's `cleared`.
-4. Only score a source that refreshed in this run. If a source failed (step 7), clear nothing from it: its items did not go away, the fetch did. If both failed, still roll over (sub-step 1) and write the score block.
+- Lead with the main thread of work: what it is for, in product terms (the POS, CNS, eStore, API, scanners), not file or function names. Group related tickets and PRs into one thread instead of listing them.
+- Then say where it stands: in progress, in code review, in QA, merged this week. Then mention any smaller items in one sentence.
+- Name ticket keys only for the one or two main threads, in brackets, such as (ABC-812).
+- Describe the work, never judge the person. No "behind", "slow", "only", "busy", no comparisons between people, and no guesses about effort or hours.
+- Use only what the tickets and PRs say. If a person has no open tickets, no recently finished tickets and no open or merged PRs, write "Nothing open in Jira or GitHub." and nothing else.
+- Write about Jake in the third person like everyone else.
 
-Done when the score block is rolled over to the day and holds every item cleared since the last run.
+**Shape.** Each person is:
+
+```json
+{
+  "name": "Display name",
+  "summary": "3 to 5 sentences.",
+  "writtenAt": "ISO 8601: when this summary was written",
+  "inputs": ["ABC-123:In Progress", "owner/repo#42:open"],
+  "tickets": [{ "id": "ABC-123", "url": "<jira_browse_url>ABC-123", "title": "…", "status": "In Progress" }],
+  "prs": [{ "id": "owner/repo#42", "url": "https://…", "title": "…", "state": "open | draft | merged" }],
+  "error": null
+}
+```
+
+`tickets` and `prs` are always rebuilt from this run's fetch, open items first, then the most recently finished. Keep at most 8 of each.
+
+**Failures.** If the Jira search fails, or a person's GitHub searches fail, keep that person's previous entry as it was (or write `"summary": null` if there is none) and set their `error` to `"Not refreshed at <stamp label>: <short error>."`. A team failure never sets the page `banner` and never fails Jira or GitHub.
+
+Done when every person in the config has an entry, in config order.
 
 ### 6. Write the document
 
-`ArtifactData` `set` on collection `radar`, doc_id `current`, with `if_version` set to the version from step 1 (omit it only when the document was missing), and `data` in this shape:
+`ArtifactData` `set` on collection `radar`, doc_id `current`, with `if_version` set to the version from step 1 (omit it only when the document was missing), and `data` in this shape. Write only these keys: a `score` block or `closed` list left from an older run is dropped by this write.
 
 ```json
 {
   "updatedAt": "<stamp>",
   "stampLabel": "<stamp label>",
   "banner": null,
-  "jira":   { "ok": true, "error": null, "items": [ITEM, ...], "closed": [CLOSED, ...] },
-  "github": { "ok": true, "error": null, "items": [ITEM, ...], "closed": [CLOSED, ...] },
-  "score":  { "date": "<day>", "cleared": [CLEARED, ...], "history": [{ "date": "YYYY-MM-DD", "pts": 12 }, ...] }
+  "jira":   { "ok": true, "error": null, "items": [ITEM, ...] },
+  "github": { "ok": true, "error": null, "items": [ITEM, ...] },
+  "team":   { "updatedAt": "<stamp>", "lookbackDays": <team_lookback_days>, "ticketDays": <team_ticket_days>, "people": [PERSON, ...] }
 }
 ```
 
@@ -180,20 +208,19 @@ Done when the score block is rolled over to the day and holds every item cleared
   "title": "…",
   "action": "Do the work",
   "tier": "high | medium | low",
-  "reason": "One sentence on why it is here and why this tier.",
+  "reason": "One short sentence on why it is here and why this tier; the page shows it on hover over the action pill.",
   "isNew": true,
   "createdAt": "ISO 8601",
   "waitingSince": "ISO 8601: when the next move became Jake's (the asking comment, the review request, the failing check); for Waiting and FYI items, the last activity",
-  "lastWho": "Display name or login of whoever acted last; \"you\" for Jake",
-  "lastAt": "ISO 8601 of that action",
+  "lastAt": "ISO 8601 of the last activity by anyone (a commit, review, comment or status change); the page shows Stale after 7 days without one",
+  "lastReviewer": false,
+  "flags": ["GitHub items only, from step 4: Changes requested, CI failing, Conflict, Draft; [] if none. Jira items: []"],
   "priority": "Jira items only: the ticket's priority name, such as Highest, High, Medium, Low or Lowest; null if it has none",
   "tickets": ["GitHub items only: the ticket keys from step 3, such as ABC-123; [] if none"]
 }
 ```
 
-`CLOSED`: `{ "id", "url", "title", "final" }`, where `final` is the final status, or `merged` or `closed`.
-
-`CLEARED`: `{ "src", "id", "title", "tier", "at" }`, from step 5.
+`PERSON`: the shape in step 5.
 
 - `isNew` is true only when the `id` is missing from the previous set.
 - A PR left without view data by a rate limit (step 3) still gets its `tickets` rebuilt: the `<ticket_key_prefix>-<digits>` keys in its current title. Never write a previous `tickets` list as it was.
@@ -206,12 +233,12 @@ Done when the `set` succeeds.
 
 ### 7. Failures
 
-- **One source failed** (an error, a rate limit, or a tool that won't load): copy that source's block from the previous document, set its `ok` to `false` and its `error` to `"Failed at <stamp label>: <short error>. Showing the previous run."`, and set `banner` to the same text with the source's name in front.
+- **One source failed** (an error, a rate limit, or a tool that won't load): copy that source's block from the previous document (without any `closed` list), set its `ok` to `false` and its `error` to `"Failed at <stamp label>: <short error>. Showing the previous run."`, and set `banner` to the same text with the source's name in front.
 - **Both failed**: copy both blocks from the previous document, keep its `updatedAt` and `stampLabel` (they say when the data was fetched), and set `banner` to `"Refresh failed at <stamp label>: <short errors>. Showing the previous run."`.
-- **No previous document**: the failed source gets `"items": []`, `"closed": []`, `ok: false` and its error.
+- **No previous document**: the failed source gets `"items": []`, `ok: false` and its error.
 
 ## Report
 
 Your final message is one line and nothing else:
 
-`Radar updated <stamp label>: <n> high, <n> medium, <n> low, <n> new, <n> pts today<; failures if any>`
+`Radar updated <stamp label>: <n> high, <n> medium, <n> low, <n> new, <n> team summaries rewritten<; failures if any>`
