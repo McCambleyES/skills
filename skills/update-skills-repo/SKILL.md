@@ -1,7 +1,7 @@
 ---
 name: update-skills-repo
-description: Publish the user's own skills from ~/.claude/skills to their public GitHub skills repo, scrubbed of proprietary information, with the README's directions kept current. Use when the user wants to publish, share, sync or push their skills or a skill update.
-argument-hint: "[skill names to limit the run to]"
+description: Publish the user's own skills from ~/.claude/skills to their public GitHub skills repo, scrubbed of proprietary information, with the README's directions kept current. Use when the user wants to publish, share, sync or push their skills or a skill update, or to update third-party skills while keeping local edits to them.
+argument-hint: "[skill names to limit the run to] [--third-party]"
 ---
 
 # Update skills repo
@@ -16,6 +16,8 @@ Copy the user's own skills into their public skills repo, scrub anything **propr
 | Scripts | `SKILL_DIR/scripts/inventory.py`, `SKILL_DIR/scripts/scan.py` (`SKILL_DIR` is this file's folder) |
 
 `$ARGUMENTS`, when given, limits the run to those skill names.
+
+**Third-party skills.** With `--third-party`, or when the user asks to update skills installed from other people's repos, follow [THIRD-PARTY.md](THIRD-PARTY.md) instead of the steps below. The plain updater (`npx skills update`) overwrites local edits without a warning. A normal publish run skips this branch.
 
 ## 1. Sync the clone
 

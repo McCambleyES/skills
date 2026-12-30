@@ -144,7 +144,7 @@ expected answer. Raise only what clears the bar in the rating scale. End with on
 **Full path.** Run these in parallel, each told to work in the worktree:
 
 - **Standards and Spec.** Invoke the `code-review` skill. Tell it: the fixed point is the merge-base SHA; HEAD is the
-  worktree's head; run git with `git -C <worktree>`; the spec is the ticket file from step 1 (or "no spec"); skip its
+  worktree's head; run git with `git -C <worktree>`; review committed changes only, with `git diff <merge-base>...HEAD`, and leave untracked and uncommitted files out, because the Verification agent may be writing scratch tests there; the spec is the ticket file from step 1 (or "no spec"); skip its
   tracker setup. Add to both sub-agent briefs the merge-ready frame, and to the Standards brief: "Rate baseline smells
   `[optional]`. Where a documented repo standard covers the same ground, the repo standard wins and the smell drops. A
   convention finding cites its source as listed under 'Convention sources'. Check new or changed user-facing text (UI
