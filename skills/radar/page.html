@@ -1123,6 +1123,7 @@ code{font:400 var(--t-code-size)/var(--t-code-lh) var(--font-mono);padding:1px 6
       <button type="button" data-src="jira" aria-pressed="false">Jira</button>
       <button type="button" data-src="github" aria-pressed="false">GitHub</button>
     </div>
+    <span class="dsel"><select id="repo" aria-label="Repo" title="Repo"><option value="">All repos</option></select><span data-icon="chevron"></span></span>
     <div class="mn-theme" role="group" aria-label="Clear filters" id="fclear" hidden>
       <button type="button" data-filter-clear>Show all</button>
     </div>
@@ -1225,7 +1226,10 @@ const ONLY = {
   stale: isStale,
   new: i => i.isNew === true
 };
-let kinds = new Set(), only = new Set(), hideDrafts = false, src = null;
+/* Repo: one GitHub repo (owner/name, as in a PR id) or null for all. A PR matches by its own repo; a Jira ticket only through
+   a linked PR in that repo (e.repos, set in link()), since tickets carry no repo. */
+const repoOf = id => String(id ?? '').replace(/#\d+$/, '');
+let kinds = new Set(), only = new Set(), hideDrafts = false, src = null, repo = null;
 try {
   const f = JSON.parse(localStorage.getItem(FILTER_KEY) || '{}');
   kinds = new Set((f.kinds || []).filter(k => KIND[k]));
@@ -1233,12 +1237,14 @@ try {
   if (f.hp === true) only.add('high');
   hideDrafts = f.hideDrafts === true;
   src = SRC[f.src] ? f.src : null;
+  repo = typeof f.repo === 'string' && f.repo ? f.repo : null;
 } catch (e) {}
-const saveFilter = () => { try { localStorage.setItem(FILTER_KEY, JSON.stringify({kinds: [...kinds], only: [...only], hideDrafts, src})); } catch (e) {} };
+const saveFilter = () => { try { localStorage.setItem(FILTER_KEY, JSON.stringify({kinds: [...kinds], only: [...only], hideDrafts, src, repo})); } catch (e) {} };
 const matches = e => (!kinds.size || [...kinds].some(k => KIND[k].includes(e.i.action))) &&
   [...only].every(k => ONLY[k](e.i)) &&
   (!hideDrafts || !rawFlags(e.i).includes('Draft')) &&
-  (!src || e.src === src);
+  (!src || e.src === src) &&
+  (!repo || (e.src === 'github' ? repoOf(e.i.id) === repo : e.repos.has(repo)));
 /* A leader shows when it or anything folded under it matches; a folded item follows its leader */
 const shows = e => e.parent ? shows(e.parent) : (matches(e) || e.kids.some(matches));
 const expanded = new Set();
@@ -1259,6 +1265,8 @@ function link() {
     const raw = Array.isArray(e.i.tickets) ? e.i.tickets : (String(e.i.title || '').match(KEY_RE) || []);
     e.keys = [...new Set(raw.map(k => String(k).toUpperCase()))];
   });
+  entries.forEach(e => { if (e.src === 'jira') e.repos = new Set(); });
+  prs.forEach(pr => pr.keys.forEach(k => jiraByKey.get(k)?.repos.add(repoOf(pr.i.id))));
   const fold = (kid, lead) => { if (kid.parent || kid.kids.length || lead.parent || kid === lead) return; kid.parent = lead; lead.kids.push(kid); };
   const byUrgency = (a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || waitKey(a.i) - waitKey(b.i);
   prs.slice().sort(byUrgency).forEach(pr => pr.keys.forEach(k => { const j = jiraByKey.get(k); if (j && j.i.action === 'Do the work') fold(pr, j); }));
@@ -1286,7 +1294,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-hide-drafts]')) { hideDrafts = !hideDrafts; saveFilter(); render(); return; }
   const sb = e.target.closest('[data-src]');
   if (sb) { src = src === sb.dataset.src ? null : sb.dataset.src; saveFilter(); render(); return; }
-  if (e.target.closest('[data-filter-clear]')) { kinds.clear(); only.clear(); hideDrafts = false; src = null; saveFilter(); render(); return; }
+  if (e.target.closest('[data-filter-clear]')) { kinds.clear(); only.clear(); hideDrafts = false; src = null; repo = null; saveFilter(); render(); return; }
   const lay = e.target.closest('[data-set-layout]');
   if (lay) {
     layout = lay.dataset.setLayout;
@@ -1433,9 +1441,17 @@ function render() {
     return;
   }
   const allEntries = link();
+  /* The repo dropdown lists the repos with open PRs, most first. A saved repo with nothing open falls back to all repos */
+  const repoCount = new Map();
+  allEntries.filter(e => e.src === 'github').forEach(e => { const r = repoOf(e.i.id); repoCount.set(r, (repoCount.get(r) || 0) + 1); });
+  if (repo && !repoCount.has(repo)) { repo = null; saveFilter(); }
+  const repoSel = document.getElementById('repo');
+  repoSel.innerHTML = '<option value="">All repos</option>' + [...repoCount].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([r, n]) => '<option value="' + esc(r) + '">' + esc(shortId(r)) + ' (' + n + ')</option>').join('');
+  repoSel.value = repo || '';
   const entries = allEntries.filter(shows);
   const all = allEntries.map(e => ({src: e.src, i: e.i}));
-  const filtered = kinds.size > 0 || only.size > 0 || hideDrafts || !!src;
+  const filtered = kinds.size > 0 || only.size > 0 || hideDrafts || !!src || !!repo;
   document.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', String(kinds.has(b.dataset.filter))));
   document.querySelectorAll('[data-only]').forEach(b => b.setAttribute('aria-pressed', String(only.has(b.dataset.only))));
   document.querySelector('[data-hide-drafts]').setAttribute('aria-pressed', String(hideDrafts));
@@ -1484,6 +1500,7 @@ function setDS(k, save) {
   render();
 }
 dsSel.addEventListener('change', () => setDS(dsSel.value, true));
+document.getElementById('repo').addEventListener('change', e => { repo = e.target.value || null; saveFilter(); render(); });
 setDS(document.documentElement.dataset.ds, false);
 
 (async () => {

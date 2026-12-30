@@ -51,9 +51,9 @@ Done when you have the stamp, stamp label, day, previous set and version (or kno
 
 Call `atlassianUserInfo` for Jake's accountId. Then run one search with `searchJiraIssuesUsingJql`, paging with `nextPageToken` until `isLast` is true:
 
-- **Open:** `(assignee = currentUser() OR reporter = currentUser() OR watcher = currentUser() OR cf[<reviewers_field number>] = currentUser() OR text ~ "<name_search>") AND statusCategory != Done ORDER BY updated DESC`, with `fields`: `["summary","status","priority","duedate","labels","assignee","reporter","issuetype","created","updated","comment","<reviewers_field>"]` and `maxResults: 100`. `<reviewers_field>` is the ticket's **Reviewers** field: the people asked to review its pull request who have not approved yet. The tool returns it as `fields.customFields.Reviewers.value`, a list of users.
+- **Open:** `(assignee = currentUser() OR reporter = currentUser() OR watcher = currentUser() OR text ~ "<name_search>") AND statusCategory != Done ORDER BY updated DESC`, with `fields`: `["summary","status","priority","duedate","labels","assignee","reporter","issuetype","created","updated","comment","<reviewers_field>"]` and `maxResults: 100`. `<reviewers_field>` is the ticket's **Reviewers** field: the people asked to review its pull request who have not approved yet. The tool returns it as `fields.customFields.Reviewers.value`, a list of users. The search deliberately leaves out the Reviewers field: Jake listed there is noise, so a ticket that names him only as a Jira reviewer stays off Radar. The field is still fetched, because actions 3 and 4 below need to know whether it lists anyone.
 
-For each open ticket, note why it matched (assignee, reporter, reviewer, watcher, or named in text) and whether Reviewers lists Jake or anyone else, keep its priority name (`priority.name`, such as Highest or Medium), and read its last three comments: who wrote each, when, and whether the newest one asks Jake something or names him.
+For each open ticket, note why it matched (assignee, reporter, watcher, or named in text) and whether Reviewers lists anyone, keep its priority name (`priority.name`, such as Highest or Medium), and read its last three comments: who wrote each, when, and whether the newest one asks Jake something or names him.
 
 Done when every open ticket has its match reason and comment reading, and the search reached `isLast`.
 
@@ -93,7 +93,7 @@ Keep a reviewed-enough PR as Review requested or Re-review only when you judge t
 
 A reviewed-enough PR that you do not keep stays on the list, so Jake never loses sight of it. Ignore the review request and classify the PR by the other GitHub actions, which makes it FYI unless another action fits. Start its reason with "Reviewed enough (<n> approvals); no review needed from you."
 
-**Review asks come only from GitHub.** Jake has a review to do only when a PR asks him (he is in its `reviewRequests`, or it matched the review-requested search). The Jira Reviewers field never makes Jake a reviewer: a ticket whose Reviewers lists Jake but whose PR does not ask him is classified by the other Jira actions, FYI if none fits. A ticket whose PR does ask him folds into that PR's entry as usual, and the PR carries the review.
+**Review asks come only from GitHub.** Jake has a review to do only when a PR asks him (he is in its `reviewRequests`, or it matched the review-requested search). Ignore Jake's name in the Jira Reviewers field entirely: it never makes him a reviewer, never adds a ticket to Radar, and never changes a ticket's action or tier. A ticket that matched the search for another reason is classified by the Jira actions below as if Reviewers did not list him. A ticket whose PR does ask him folds into that PR's entry as usual, and the PR carries the review.
 
 **Jira actions**
 1. **Reply**: the newest comment is by someone else and asks Jake something or names him, and Jake hasn't commented since.

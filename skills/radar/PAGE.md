@@ -55,6 +55,7 @@ A "Show" row under the title row hides everything but the selected kinds of work
 - **Narrow buttons** (`ONLY` in the main script) each narrow the kinds further, and several selected must all hold: High priority (`tier` high), Final reviewer (`lastReviewer`), Blocked (a `WARN` flag: Changes requested, CI failing or Conflict, read from every flag, not just the two the card shows), Stale (`lastAt` over 7 days old) and New (`isNew`).
 - **Hide drafts** drops items whose `flags` include Draft.
 - **Jira / GitHub** keeps one source; a second click clears it. In Two columns the chosen source's column is drawn alone.
+- **Repo** (`#repo`, a `.dsel` select after the source buttons, so every skin styles it already) keeps one GitHub repo. It lists the repos with open PRs in this refresh, most PRs first, as `name (count)` without the owner. A PR matches by its own repo (`repoOf()` on its id). A Jira ticket has no repo, so it matches only through a PR in that repo whose `tickets` name it (`e.repos`, built in `link()`). A saved repo with no open PRs falls back to all repos.
 - Nothing selected shows everything. A filter saved before the Narrow buttons stored High priority as `hp: true`, which still loads.
 - A leader shows when it or an item folded under it matches, and its folded items follow it. The stats stay unfiltered. The unit strip, Do now and the groups follow the filter.
 - The choice is kept per browser in `localStorage` (`radar-filter`).
