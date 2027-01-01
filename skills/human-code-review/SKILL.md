@@ -156,7 +156,8 @@ expected answer. Raise only what clears the bar in the rating scale. End with on
   too. Look for behaviour that breaks: wrong results, failure and timeout paths, races, stale state, money or data
   effects, security and personal data, and tests that would pass on the old code. Every finding needs a concrete
   scenario (inputs and state → wrong outcome), the file and line, a label, and whether you read it (`proven`) or infer
-  it (`unverified`). Answer the deploy-effects checklist, each item with what you found or 'none': new migrations; jobs
+  it (`unverified`), plus its severity and likelihood. Answer the deploy-effects checklist, each item with what you
+  found or 'none': new migrations; jobs
   or schedules that start on an environment; new environment variables; schema or index versions; what reaches logs or
   error tracking. Flag any finding that is a product decision rather than a code defect. Also answer each of the
   reviewer's concerns below with a verdict (holds, does not hold, unclear) and the evidence. Reviewer's concerns:
@@ -193,8 +194,8 @@ expected answer. Raise only what clears the bar in the rating scale. End with on
 - **Risk (only when the tier has a risk brief in the profile).** A subagent with a fresh context, the merge-ready
   frame and this brief: "Read the diff `git -C <worktree> diff <merge-base>...HEAD` and the code around it. Report
   only findings inside this risk brief: <the tier's risk brief per the profile>. Report each one that clears the bar,
-  however many there are, each with a concrete scenario with numbers, the file and line, a label and `proven` or
-  `unverified`. Under 700 words."
+  however many there are, each with a concrete scenario with numbers, the file and line, a label, its
+  severity and likelihood, and `proven` or `unverified`. Under 700 words."
 - **Re-review only:** have the Correctness agent also go through the reviewer's earlier points one by one (fixed,
   partly fixed, still open, with the line), read the delta `git diff <last-reviewed-commit>..<head>`, and limit new
   findings to the delta plus `[blocking]` ones anywhere.
@@ -219,6 +220,8 @@ it fails as the scenario says. For each keeper, record:
 - the file and line at the head, and whether that line is inside the diff (only diff lines take inline comments on
   GitHub; the rest go in the summary body);
 - its label from the rating scale, checked against the bar there; convention findings keep only with a cited source;
+- its severity and likelihood, each with its reason (see "Severity and likelihood"), set by you from the code you
+  opened; an agent's ratings are a starting point;
 - evidence: `proven (reproduced)` with the scratch test or command, `proven` (read the code path), or `unverified`,
   and what you did not check;
 - **product question** or not. For each product question, suggest a route: `[question]` on the PR when the developer
@@ -232,22 +235,25 @@ Done when every finding from step 3 is kept with that record or dropped with a r
 
 ## 5. Walk the reviewer through it ⏸
 
-Open with your read in one sentence: ready to merge or not, and how many findings need a decision. Then show the
-reviewer, in this order, leaving out any part that is empty:
+Open with your read in one sentence: ready to merge or not, and how many findings need a decision. Each finding appears
+once. Then show the reviewer, in this order, leaving out any part that is empty:
 
-1. **Product questions**, each with its suggested route and a draft (PR comment or ticket comment). The reviewer
-   approves each question and its route first.
+1. **The findings**: one numbered list of everything labelled `[blocking]`, `[should fix]` or `[question]`, product
+   questions included. `[blocking]` comes first, then by severity, then by likelihood. Each finding has, in this order:
+   - its number and a short title. A product question also says so here, with its suggested route (PR comment or ticket
+     comment);
+   - the draft comment as a quote, starting with the label (see "Comment voice"). The draft carries the scenario, so
+     write it once, there;
+   - a `Severity:` bullet and a `Likelihood:` bullet (see "Severity and likelihood");
+   - one line with file:line, the evidence tag and anything the comment leaves out that the reviewer needs to decide.
 2. **Their concerns**, each with the verdict and evidence. This is the feedback loop on their own read.
-3. **The findings** labelled `[blocking]`, `[should fix]` or `[question]`, numbered, `[blocking]` first. For each: the
-   label, the draft comment (see "Comment voice"), then one line with file:line, the evidence tag and anything the
-   comment leaves out that the reviewer needs to decide. The draft carries the scenario, so write it once, there.
-4. **Optional**, collapsed: the `[optional]` findings one line each, numbered `O1`, `O2` and on. The reviewer pulls
-   the ones they want. The soft cap is 3: past 3, ask them for one line on why (for example, "same pattern in 6
-   files") and record it.
-5. **Agree lines** for review-bot points that still hold, and **already raised** and **dropped** findings, one line
+3. **Optional**, collapsed: the `[optional]` findings one line each, numbered `O1`, `O2` and on, each ending with its
+   two ratings, such as `(Low severity, Rare)`. The reviewer pulls the ones they want. The soft cap is
+   3: past 3, ask them for one line on why (for example, "same pattern in 6 files") and record it.
+4. **Agree lines** for review-bot points that still hold, and **already raised** and **dropped** findings, one line
    each, so the reviewer can pull any back or cut any agree line.
-6. The deploy-effects checklist, one line, "none" items grouped.
-7. **What ran**: one line saying what was tested and whether it passed. Then list what failed, what could not run and
+5. The deploy-effects checklist, one line, "none" items grouped.
+6. **What ran**: one line saying what was tested and whether it passed. Then list what failed, what could not run and
    why, and any test that can't fail. Commands, backends and counts go in the review file under "Checks run".
 
 Ask the reviewer to decide each numbered finding: keep, edit (they give the words, the label or the change), or drop.
@@ -309,6 +315,10 @@ Link: https://github.com/<owner>/<repo>/pull/<n>/files#diff-<sha256 of path>R<li
 
 ## Outcomes of earlier comments
 <re-review only: one line per earlier comment: `<label> | acted on | pushed back | ignored | <one-line summary>`>
+
+## Severity and likelihood (not posted)
+<one line per numbered finding: title, both ratings with their reasons, and the reviewer's decision (kept, edited or
+dropped)>
 
 ## Checks run (not posted)
 <head SHA, scope read and left unread, each command with its backend and counts, type-check head versus base, CI state,
@@ -379,6 +389,42 @@ shows only `[blocking]` (step 6):
 
 **The bar.** A finding reaches the reviewer's numbered list at `[should fix]` or above, or as a `[question]`.
 Everything below waits in the collapsed optional list.
+
+### Severity and likelihood
+
+The label says what the author should do. These two ratings help the reviewer weigh it.
+They are for the reviewer only: they go in the walkthrough and the review file, never in posted text.
+
+**Severity**, if it happens:
+
+- **High**: money, data or security is harmed, or someone can't finish a sale, refund or booking and has no way round.
+- **Medium**: a wrong result or a blocked step that staff can notice and work around or correct.
+- **Low**: cosmetic, or a cost only developers feel.
+
+**Likelihood**, in real use once merged:
+
+- **Certain**: every time someone takes the ordinary path it sits on.
+- **Likely**: in normal use, under conditions that come up most weeks.
+- **Unlikely**: needs an uncommon setup or sequence.
+- **Rare**: needs several uncommon things at once, such as two people acting on one record within seconds of each other.
+- **Unknown**: the code can't tell you. Name what would settle it.
+
+Each rating carries a reason of one short sentence, up to about 20 words. Severity's reason says who is affected and
+what they see or lose, with the amount or count. Likelihood's reason names the trigger: what has to happen first. Rate
+the two separately, so a serious but rare problem reads High and Rare. Likelihood is a judgement from reading the code.
+When you have a measured count, give it in the reason. If the answer to a question would change its label, say so on the
+finding's last line.
+
+A finding in the walkthrough (a library app):
+
+> **2. Lost reply lends a copy twice**
+>
+> > [should fix] Two members can be promised the same copy. …
+>
+> - **Severity:** High. Two members are promised the same copy, and one leaves without it.
+> - **Likelihood:** Rare. The server must stop between saving the loan and sending its reply.
+>
+> `loans/checkout.rb:88`. Proven by reading. I didn't check the kiosk.
 
 **Convention sources**, in this order: the repo's `AGENTS.md`, `CLAUDE.md` and `CONTRIBUTING.md`; its lint and
 format configs; extra convention sources per the profile; then the existing code, when at least two existing files

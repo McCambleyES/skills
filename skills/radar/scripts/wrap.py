@@ -8,7 +8,7 @@ or <body>. The publish tools need a whole document, so this puts page.html in th
 same shell the live page has always had. The shell's viewport-fit=cover and its
 safe-area padding are what the page's .brandrule and .band rules allow for.
 
-It also fills page.html's placeholders (__JIRA_BROWSE_URL__, __TICKET_KEY_PREFIX__)
+It also fills page.html's placeholder (__TICKET_KEY_PREFIX__)
 from the private config at ~/.claude/radar-config.md (`key: value` lines).
 """
 import pathlib
@@ -25,7 +25,7 @@ HEAD = (
 )
 
 CONFIG = pathlib.Path.home() / ".claude" / "radar-config.md"
-PLACEHOLDERS = {"__JIRA_BROWSE_URL__": "jira_browse_url", "__TICKET_KEY_PREFIX__": "ticket_key_prefix"}
+PLACEHOLDERS = {"__TICKET_KEY_PREFIX__": "ticket_key_prefix"}
 
 
 def config():

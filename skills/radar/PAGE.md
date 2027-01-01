@@ -47,32 +47,57 @@ Run `python3 scripts/ds_tokens.py --check`. If it reports the tokens out of date
 
 Done when the new system passes the look below in both themes.
 
+## Terms
+
+Each word on the page means one thing (Jake, 2027-01-01). Use these in new text, and check a new label against them first.
+
+| Word | Means | Not |
+|---|---|---|
+| Task | One card, with whatever is folded under it. "All open tasks", "N open tasks", "Showing N of M tasks" | work, item |
+| Work | Code Jake needs to write: Do the work and Fix your PR | tasks in general |
+| Review | A PR that asks Jake to review it on GitHub | the Jira Reviewers field |
+| Final reviewer | Nobody else is still asked to review, and the PR needs more approvals | |
+| Reply | A question waiting for Jake's answer | |
+| Waiting | Jake's own task, with the next move on someone else | With the author |
+| With the author | Someone else's PR that asked for Jake's review, but is a draft or has changes requested | Waiting, Blocked |
+| Enough reviews | A PR that asked Jake but no longer needs him (action FYI in the data) | FYI, on the page |
+| Blocked | A PR with changes requested, failing CI or a conflict, whoever has the next move | Waiting |
+| High | The tasks in Do now. The count, the filter and Do now always agree | Jira priority High |
+| Priority | Jira's own priority field, which only sorts tasks | High, Medium and Low on the page, which are `tier` |
+
 ## Filter bar
 
-A "Show" row under the title row hides everything but the selected kinds of work. It reads only fields the refresh already writes (`action`, `tier`, `flags`, `lastReviewer`, `lastAt`, `isNew`), so a refresh needs no change. The buttons reuse the `.mn-theme` segmented style, so every system skins them already.
+A "Show" row under the title row hides everything but the selected kinds of task. It reads only fields the refresh already writes (`action`, `tier`, `flags`, `lastReviewer`, `lastAt`, `isNew`), so a refresh needs no change. The buttons reuse the `.mn-theme` segmented style, so every system skins them already.
 
-- **Kinds** (`KIND` in the main script) are OR'd: Reviews (Review requested, Re-review, Review or test), Work (Do the work, Fix your PR), Replies, Waiting (Waiting on others, Waiting on reviewers) and FYI. A new action name needs adding to `KIND`, or it shows only when no kind is selected.
-- **Narrow buttons** (`ONLY` in the main script) each narrow the kinds further, and several selected must all hold: High priority (`tier` high), Final reviewer (`lastReviewer`), Blocked (a `WARN` flag: Changes requested, CI failing or Conflict, read from every flag, not just the two the card shows), Stale (`lastAt` over 7 days old) and New (`isNew`).
+- **Kinds** (`KIND` in the main script) are OR'd: Reviews (Review requested, Re-review), Work (Do the work, Fix your PR), Replies and Waiting (Waiting on others, Waiting on reviewers). There is no FYI button. A new action name needs adding to `KIND`, or it shows only when no kind is selected.
+- **Narrow buttons** (`ONLY` in the main script) each narrow the kinds further, and several selected must all hold: High (`tier` high and not with the author, so it always matches Do now), Final reviewer (`lastReviewer`), Blocked (a `WARN` flag: Changes requested, CI failing or Conflict, read from every flag, not just the two the card shows), Stale (`lastAt` over 7 days old) and New (`isNew`).
 - **Hide drafts** drops items whose `flags` include Draft.
 - **Jira / GitHub** keeps one source; a second click clears it. In Two columns the chosen source's column is drawn alone.
 - **Repo** (`#repo`, a `.dsel` select after the source buttons, so every skin styles it already) keeps one GitHub repo. It lists the repos with open PRs in this refresh, most PRs first, as `name (count)` without the owner. A PR matches by its own repo (`repoOf()` on its id). A Jira ticket has no repo, so it matches only through a PR in that repo whose `tickets` name it (`e.repos`, built in `link()`). A saved repo with no open PRs falls back to all repos.
-- Nothing selected shows everything. A filter saved before the Narrow buttons stored High priority as `hp: true`, which still loads.
-- A leader shows when it or an item folded under it matches, and its folded items follow it. The stats stay unfiltered. The unit strip, Do now and the groups follow the filter.
+- Nothing selected shows everything. A filter saved before the Narrow buttons stored High as `hp: true`, which still loads.
+- A leader shows when it or an item folded under it matches, and its folded items follow it. The stats (High, Medium, Low, New), Do now and the groups all follow the filter. The stats count cards, not folded items, so High equals Do now. High, Medium and Low leave out With the author, and New includes it. Only the "N open tasks" total in the subtitle, which also counts cards, stays unfiltered.
 - The choice is kept per browser in `localStorage` (`radar-filter`).
 
 ## Cards
 
 `row()` draws a card: the key (a PR's `owner/` prefix trimmed by `shortId()`), the title, then one line of pills.
 
-- **Action pill** (`chip()`): the item's `action`, shortened by `PILL` (Review requested shows as Review, Fix your PR as Fix, both Waiting actions as Waiting). Its `title` holds the refresh's `reason`, so the reason shows on hover and nowhere else. `lastReviewer: true` adds an exclamation mark to the name (Review!, Re-review!) and changes nothing else about the pill.
+- **One tag shape.** `.chip`, `.flag` and `.newtag` take height, padding, border width, radius, gap and type from one shared rule, in cards and folded rows alike. Each class sets colour only. A skin that changes the shape must change all three together (Jake, 2027-01-01).
+- **Action pill** (`chip()`): the item's `action`, shortened by `PILL` (Review requested shows as Review, Fix your PR as Fix, both Waiting actions as Waiting, FYI as Enough reviews). Its `title` holds the refresh's `reason`, so the reason shows on hover and nowhere else.
+- **Final reviewer pill** (`flags()`): `lastReviewer: true` adds it beside the action pill, in the same words as the filter button. It always shows and doesn't count toward the two reason pills. It replaced "Review!", whose meaning Jake had lost (2027-01-01).
 - **Reason pills** (`flags()`): the refresh's `flags` plus Stale, which the page adds when `lastAt` is over 7 days old. `FLAG_ORDER` sorts them and the first two show. Blockers (`WARN`) take the `--high` colour. A new flag needs adding to `FLAG_ORDER`, or it never shows.
-- **Ticket links** (`.tkt`) for keys not already folded.
 
-A folded item shows only under its leader, never again in its own column. Do now holds every high leader, and the sections below take only what it leaves (`rest` in `render()`), so GitHub's column has no High group.
+A folded item shows only under its leader, never again in its own column. Do now holds every high leader that needs Jake and shows the first five, with a Show all button (`topN()`). The sections below take only what it leaves (`rest` in `render()`), so GitHub's column has no High group.
+
+**With the author** (`authorSection()`): a Review requested PR flagged Draft or Changes requested, or a Re-review flagged Draft (`isParked()`), shows here and never in Do now or the groups. Jake wants to see these, unfolded, but apart from what needs him (2027-01-01). The High, Medium and Low counts leave them out. A Re-review with changes requested stays with his work, because the author has answered. His own PRs never go here.
+
+**Nothing needed from you** (`quietSection()`): an entry goes here when its leader and everything folded under it are Waiting or FYI (`QUIET`). It is folded on every load, and the Waiting filter opens it.
+
+**One link per item.** The title is the only link. Jake asked for fewer links on 2027-01-01, which removed the strip of squares, the ticket links on PR cards and the links under each team summary. Don't add them back without his asking.
 
 ## Team section
 
-`teamSection()` draws `doc.team.people` (shape in `REFRESH.md`, step 5) at the bottom of the page, after the Jira and GitHub columns. It is a `details.closed.team`, folded by default, and each browser remembers whether it is open (`localStorage` key `radar-team-open`). Its rows reuse `.row`, `.l3`, `.tkt` and `.partial`, so every skin styles it with no skin changes. The filters and the strip ignore it. The roster lives only in `~/.claude/radar-config.md`.
+`teamSection()` draws `doc.team.people` (shape in `REFRESH.md`, step 5) at the bottom of the page, after Nothing needed from you. It is a `details.closed.team`, folded by default, and each browser remembers whether it is open (`localStorage` key `radar-team-open`). It shows the summaries alone, with no ticket or PR links. Its rows reuse `.row` and `.partial`, so every skin styles it with no skin changes. The filters ignore it. The roster lives only in `~/.claude/radar-config.md`.
 
 ## Look before publishing
 
@@ -80,7 +105,7 @@ The page reads its data through `window.claude.use('db')`, which exists only on 
 
 ## Republish
 
-The artifact's link and slug are `radar_page_url` and `radar_page_slug` in `~/.claude/radar-config.md`. `page.html` is a fragment with two placeholders, `__JIRA_BROWSE_URL__` and `__TICKET_KEY_PREFIX__`, and the publish tools need a whole document. `wrap.py` adds the document shell and fills the placeholders from the config.
+The artifact's link and slug are `radar_page_url` and `radar_page_slug` in `~/.claude/radar-config.md`. `page.html` is a fragment with one placeholder, `__TICKET_KEY_PREFIX__`, and the publish tools need a whole document. `wrap.py` adds the document shell and fills the placeholder from the config.
 
 1. `python3 scripts/ds_tokens.py --check`
 2. `python3 scripts/wrap.py <scratchpad>/index.html`

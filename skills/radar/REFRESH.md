@@ -1,6 +1,6 @@
 # Radar refresh
 
-You rebuild the data behind Jake's Radar page, a claude.ai artifact that lists every open Jira ticket and GitHub pull request (PR) that involves him, sorted so he can see what to do next. You are **read-only** everywhere except one document in the page's database: search, view and list only. Your one write is that document.
+You rebuild the data behind Jake's Radar page, a claude.ai artifact that lists the open Jira tickets assigned to him, any other open ticket where someone is waiting for his answer, and the open GitHub pull requests (PRs) that are his or need his review or reply, sorted so he can see what to do next. You are **read-only** everywhere except one document in the page's database: search, view and list only. Your one write is that document.
 
 ## Constants
 
@@ -9,10 +9,10 @@ Read `~/.claude/radar-config.md` first. It holds Jake's private settings as `key
 | Key | What it is |
 |---|---|
 | `radar_page_url` | The Radar page |
+| `radar_page_slug` | The page's slug, for the `db_get` and `db_write` tools |
 | `jira_cloud_id` | The Jira site's cloudId |
 | `jira_browse_url` | Prefix of a Jira ticket URL; add the key |
 | `ticket_key_prefix` | The Jira project key in ticket keys, such as `ABC` in `ABC-123` |
-| `reviewers_field` | The custom field id of the ticket's Reviewers field, such as `customfield_10001` |
 | `github_login` | Jake's GitHub login (searches use `@me`) |
 | `name_search` | Jake's surname, for the Jira text search |
 | `code_review_rule` | Where the team's Code Review rule is written |
@@ -27,6 +27,8 @@ Read `~/.claude/radar-config.md` first. It holds Jake's private settings as `key
 The Radar document is collection `radar`, doc_id `current`. If the config is missing, stop and report that as the one line.
 
 Load deferred tools with one ToolSearch: `select:ArtifactData,mcp__plugin_atlassian_atlassian__atlassianUserInfo,mcp__plugin_atlassian_atlassian__searchJiraIssuesUsingJql,mcp__plugin_atlassian_atlassian__getJiraIssue,mcp__plugin_atlassian_atlassian__listJiraIssueComments`. Use only the `mcp__plugin_atlassian_atlassian__` Jira tools.
+
+Some sessions have no `ArtifactData`. Then load `mcp__claude-artifacts__db_get` and `mcp__claude-artifacts__db_write` instead, with `radar_page_slug` from the config as the slug. Wherever a step says `ArtifactData` `get`, use `db_get` on path `radar/current`. Where it says `set` with `if_version`, use `db_write` with one `set` op on that path and `ifVersion`.
 
 Run `gh` commands strictly one at a time: wait for each to return before starting the next, and never put two `gh` calls in the same message. GitHub's secondary rate limit rejects bursts of simultaneous requests with HTTP 403, even when the hourly quota is nearly full. Shape output with each command's `--json` and `--jq` flags. Pipes, `&&` and `gh api` fall outside the permission allowlist and stall the run on a prompt.
 
@@ -51,11 +53,11 @@ Done when you have the stamp, stamp label, day, previous set and version (or kno
 
 Call `atlassianUserInfo` for Jake's accountId. Then run one search with `searchJiraIssuesUsingJql`, paging with `nextPageToken` until `isLast` is true:
 
-- **Open:** `(assignee = currentUser() OR reporter = currentUser() OR watcher = currentUser() OR text ~ "<name_search>") AND statusCategory != Done ORDER BY updated DESC`, with `fields`: `["summary","status","priority","duedate","labels","assignee","reporter","issuetype","created","updated","comment","<reviewers_field>"]` and `maxResults: 100`. `<reviewers_field>` is the ticket's **Reviewers** field: the people asked to review its pull request who have not approved yet. The tool returns it as `fields.customFields.Reviewers.value`, a list of users. The search deliberately leaves out the Reviewers field: Jake listed there is noise, so a ticket that names him only as a Jira reviewer stays off Radar. The field is still fetched, because actions 3 and 4 below need to know whether it lists anyone.
+- **Open:** `(assignee = currentUser() OR reporter = currentUser() OR watcher = currentUser() OR text ~ "<name_search>") AND statusCategory != Done ORDER BY updated DESC`, with `fields`: `["summary","status","priority","duedate","labels","assignee","issuetype","created","updated","comment"]` and `maxResults: 100`. The search is wide only to find questions. A ticket not assigned to Jake stays on Radar only while it holds an open question to him (below); being its reporter, a watcher, a Jira reviewer or named in the text is never enough. Jake chose this on 2027-01-01.
 
-For each open ticket, note why it matched (assignee, reporter, watcher, or named in text) and whether Reviewers lists anyone, keep its priority name (`priority.name`, such as Highest or Medium), and read its last three comments: who wrote each, when, and whether the newest one asks Jake something or names him.
+For each open ticket, keep its priority name (`priority.name`, such as Highest or Medium), and read its last three comments: who wrote each, when, and whether they hold an **open question to Jake**. That means a comment by someone else, which asks him something by name or mention, or asks something in answer to his own comment, and which he hasn't answered with a later comment. A later comment by a third person or a bot doesn't close it, unless it answers the question. Then drop every ticket that is neither assigned to Jake nor holds an open question to him.
 
-Done when every open ticket has its match reason and comment reading, and the search reached `isLast`.
+Done when every open ticket has its comment reading, the unassigned tickets without an open question are dropped, and the search reached `isLast`.
 
 ### 3. GitHub
 
@@ -66,7 +68,7 @@ Two searches, each `--limit 100`, run in this order, one after another:
 
 Then, for every open PR, changed or not, one at a time: `gh pr view <url> --json author,headRefName,reviewDecision,reviewRequests,latestReviews,statusCheckRollup,mergeable,comments,labels,additions,deletions,changedFiles,commits --jq '{lastCommitAt: .commits[-1].committedDate} + del(.commits)'`. The `--jq` keeps only the newest commit's time (`lastCommitAt`), which step 4 needs for Re-review, instead of every commit.
 
-Collect each PR's **tickets**: every distinct `<ticket_key_prefix>-<digits>` key, case ignored and written in capitals, found in its title or its branch name (`headRefName`), title first. Leave out keys that appear only in the description (`body`): descriptions list related and released tickets, and the page would link and fold every one of them. The page uses these keys to link a PR to its ticket and to fold a ticket and its PR into one entry. Work out `tickets` afresh on every run and never copy them from the previous document. For a PR without view data this run, for whatever reason, take keys from its title alone.
+Collect each PR's **tickets**: every distinct `<ticket_key_prefix>-<digits>` key, case ignored and written in capitals, found in its title or its branch name (`headRefName`), title first. Leave out keys that appear only in the description (`body`): descriptions list related and released tickets, and the page would fold every one of them. The page uses these keys to fold a ticket and its PR into one entry. Work out `tickets` afresh on every run and never copy them from the previous document. For a PR without view data this run, for whatever reason, take keys from its title alone.
 
 If a `gh` call returns HTTP 403 or 429, make no more `gh` calls this run, and keep whatever already succeeded:
 
@@ -91,30 +93,27 @@ Keep a reviewed-enough PR as Review requested or Re-review only when you judge t
 - A comment asks Jake by name for his review.
 - Jake reviewed it before and the author asked him again.
 
-A reviewed-enough PR that you do not keep stays on the list, so Jake never loses sight of it. Ignore the review request and classify the PR by the other GitHub actions, which makes it FYI unless another action fits. Start its reason with "Reviewed enough (<n> approvals); no review needed from you."
+A reviewed-enough PR that you do not keep stays on the list, so Jake never loses sight of it. Ignore the review request and classify the PR by the other GitHub actions, which makes it FYI unless another action fits; the page keeps FYI items in its folded "Nothing needed from you" section. Start its reason with "Reviewed enough (<n> approvals); no review needed from you."
 
-**Review asks come only from GitHub.** Jake has a review to do only when a PR asks him (he is in its `reviewRequests`, or it matched the review-requested search). Ignore Jake's name in the Jira Reviewers field entirely: it never makes him a reviewer, never adds a ticket to Radar, and never changes a ticket's action or tier. A ticket that matched the search for another reason is classified by the Jira actions below as if Reviewers did not list him. A ticket whose PR does ask him folds into that PR's entry as usual, and the PR carries the review.
+**Review asks come only from GitHub.** Jake has a review to do only when a PR asks him (he is in its `reviewRequests`, or it matched the review-requested search). Ignore the Jira Reviewers field entirely, and never mention it in a reason.
 
 **Jira actions**
-1. **Reply**: the newest comment is by someone else and asks Jake something or names him, and Jake hasn't commented since.
-2. **Review or test**: the status is Code Review and the PR that carries the ticket's key asks Jake to review (Review requested or Re-review). Reviewers listing Jake does not count on its own.
-3. **Waiting on others**: the status is Code Review, Jake is the assignee, and Reviewers lists someone. At Code Review the assignee is the author, and the listed reviewers hold the next move.
-4. **Do the work**: Jake is the assignee. For a ticket in Code Review with Reviewers empty, his move is to name reviewers, or to move the ticket on once two have approved.
-5. **Review or test**: the status names a QA or testing stage, and Jake is named as tester in the ticket or its comments. Being named as a code reviewer does not count.
-6. **Waiting on others**: Jake is the reporter or wrote the newest comment, and someone else holds the next move.
-7. **FYI**: everything else (watcher or named in text only).
+1. **Reply**: the ticket holds an open question to Jake (step 2). This is the only action a ticket not assigned to him can have. Its reason says who asked and what, and its `waitingSince` is that comment's time.
+2. **Waiting on others**: the status is Code Review and Jake's open PR carrying the ticket's key has the action Waiting on reviewers, or Jake wrote the newest comment asking someone else for something the ticket can't move without.
+3. **Do the work**: everything else. For a ticket in Code Review with no open PR of Jake's, his move is to move the ticket on.
 
-Actions 2 to 4 follow the team's Code Review rule (`<code_review_rule>`).
+Classify the PRs first, because action 2 reads their actions. Code Review follows the team's rule (`<code_review_rule>`).
 
 **GitHub actions**
 1. **Re-review**: Jake is not the author, he has a review in `latestReviews`, and either he is in `reviewRequests` again (asked back), or his latest review is `CHANGES_REQUESTED` or `COMMENTED` and `lastCommitAt` is later than its `submittedAt` (the author pushed after his comments). New commits after an approval alone do not ask him back.
 2. **Review requested**: Jake is in `reviewRequests`, or matched the review-requested search.
 3. **Fix your PR**: Jake is the author and any of these is true: `reviewDecision` is `CHANGES_REQUESTED`, a check in `statusCheckRollup` failed, or `mergeable` is `CONFLICTING`.
-4. **Reply**: the newest comment or review is by someone else, mentions `@<github_login>` or answers Jake, and Jake hasn't replied since.
+4. **Reply** (check this **before** actions 1 and 2 when the PR is someone else's and is a draft or has changes requested, because the page sets those reviews apart and the question would be lost): a comment or review holds an open question to Jake (as step 2 defines it, with `@<github_login>` as his mention). Its reason says who asked and what, and its `waitingSince` is that comment's time. When an earlier action wins and there is also an open question, say so in that action's reason.
 5. **Waiting on reviewers**: Jake is the author, with no blocker above.
-6. **FYI**: everything else.
+6. **FYI**: a PR that asks Jake to review but is reviewed enough and not kept.
+7. **Leave out**: everything else. A PR with no open question to him, where he was only mentioned, commented or approved before, with no move for him now, does not go in the document.
 
-**Last reviewer.** Set `lastReviewer` to `true` on a Review requested or Re-review PR when Jake is the only person left in `reviewRequests` and the PR has fewer than `<approvals_needed>` approvals: nobody else can unblock it. The page adds an exclamation mark to its action pill (Review!). Every other item gets `false`.
+**Last reviewer.** Set `lastReviewer` to `true` on a Review requested or Re-review PR when Jake is the only person left in `reviewRequests` and the PR has fewer than `<approvals_needed>` approvals: nobody else can unblock it. The page shows a "Final reviewer" pill beside its action pill. Every other item gets `false`.
 
 **Flags** (GitHub items; Jira items get `[]`). List every one that is true, in this order. The page shows at most two, and adds Stale itself from `lastAt` (no activity for 7 days), so never write Stale:
 - `"Changes requested"`: `reviewDecision` is `CHANGES_REQUESTED`.
@@ -125,18 +124,20 @@ Actions 2 to 4 follow the team's Code Review rule (`<code_review_rule>`).
 Flags are facts about the PR, so write them whatever the action is.
 
 **Tiers**
+An action of FYI, Waiting on others or Waiting on reviewers is always **low**, whatever its label, priority or due date, and is never moved up. For every other action:
+
 - **high**: any of these.
   - A Jira priority of Highest or Blocker.
   - Due today, overdue, or due within 2 days.
   - A label containing `money` or `payment`.
   - An action of Reply, Review requested or Re-review that has been waiting over 2 days.
   - An action of Fix your PR.
-- **low**: an action of FYI or Waiting on others or Waiting on reviewers, or no activity for over 14 days.
+- **low**: no activity for over 14 days.
 - **medium**: everything else.
 
-You may move an item one tier, saying why in its reason ("Bumped: release blocker per comment"). Ground every reason in what the item says.
+You may move any other item one tier, saying why in its reason ("Bumped: release blocker per comment"). Ground every reason in what the item says.
 
-Done when every open item has an action, a tier, `lastReviewer`, its flags and a one-line reason drawn from its data.
+Done when every open item has an action (or is left out under GitHub action 7), a tier, `lastReviewer`, its flags and a one-line reason drawn from its data.
 
 ### 5. Team summaries
 
@@ -144,7 +145,7 @@ The page's Team section gives each person in the `team_<slug>` config lines a sh
 
 **Gather, for every person.** Work out the **since** date: the day minus `<team_lookback_days>` days (`date -v-<n>d '+%Y-%m-%d'`).
 
-- **Jira:** one search for everyone, paging to `isLast`: `assignee in (<every accountId>) AND (statusCategory != Done OR updated >= -<team_ticket_days>d) ORDER BY updated DESC`, fields `["summary","status","assignee","priority","updated"]`, `maxResults: 100`. Split the results by assignee. This takes every open ticket, whatever its status (To Do, In Progress, Code Review, QA), plus tickets finished in the last `<team_ticket_days>` days.
+- **Jira:** one search for everyone, paging to `isLast`: `assignee in (<every accountId>) AND (statusCategory != Done OR updated >= -<team_ticket_days>d) ORDER BY updated DESC`, fields `["summary","status","assignee","priority","updated"]`, `maxResults: 100`. Fetch every page: a skipped one leaves people's summaries and `inputs` incomplete. Split the results by assignee. This takes every open ticket, whatever its status (To Do, In Progress, Code Review, QA), plus tickets finished in the last `<team_ticket_days>` days.
 - **GitHub:** two searches per person, one at a time like every `gh` call:
   - `gh search prs --owner <github_org> --author <login> --state open --limit 30 --json number,title,url,repository,isDraft,updatedAt`
   - `gh search prs --owner <github_org> --author <login> --merged-at ">=<since>" --limit 30 --json number,title,url,repository,closedAt`
@@ -172,13 +173,11 @@ For each person build **inputs**: a sorted list of strings, one per ticket (`ABC
   "summary": "3 to 5 sentences.",
   "writtenAt": "ISO 8601: when this summary was written",
   "inputs": ["ABC-123:In Progress", "owner/repo#42:open"],
-  "tickets": [{ "id": "ABC-123", "url": "<jira_browse_url>ABC-123", "title": "…", "status": "In Progress" }],
-  "prs": [{ "id": "owner/repo#42", "url": "https://…", "title": "…", "state": "open | draft | merged" }],
   "error": null
 }
 ```
 
-`tickets` and `prs` are always rebuilt from this run's fetch, open items first, then the most recently finished. Keep at most 8 of each.
+The page shows the summary alone, so write no ticket or PR lists, and drop any that the previous document holds.
 
 **Failures.** If the Jira search fails, or a person's GitHub searches fail, keep that person's previous entry as it was (or write `"summary": null` if there is none) and set their `error` to `"Not refreshed at <stamp label>: <short error>."`. A team failure never sets the page `banner` and never fails Jira or GitHub.
 
@@ -211,7 +210,7 @@ Done when every person in the config has an entry, in config order.
   "reason": "One short sentence on why it is here and why this tier; the page shows it on hover over the action pill.",
   "isNew": true,
   "createdAt": "ISO 8601",
-  "waitingSince": "ISO 8601: when the next move became Jake's (the asking comment, the review request, the failing check); for Waiting and FYI items, the last activity",
+  "waitingSince": "ISO 8601: when the next move became Jake's (the asking comment, the review request, the failing check); `gh pr view` doesn't say when a review was requested, so use the PR's `createdAt` for Review requested; for Waiting and FYI items, the last activity",
   "lastAt": "ISO 8601 of the last activity by anyone (a commit, review, comment or status change); the page shows Stale after 7 days without one",
   "lastReviewer": false,
   "flags": ["GitHub items only, from step 4: Changes requested, CI failing, Conflict, Draft; [] if none. Jira items: []"],
@@ -224,9 +223,9 @@ Done when every person in the config has an entry, in config order.
 
 - `isNew` is true only when the `id` is missing from the previous set.
 - A PR left without view data by a rate limit (step 3) still gets its `tickets` rebuilt: the `<ticket_key_prefix>-<digits>` keys in its current title. Never write a previous `tickets` list as it was.
-- Keep every field above even where the page does not show it: the page groups Jira items by `action` and sorts them by `priority`, and it links each PR to the tickets in `tickets`. Jake's own ticket (Do the work) leads and its PRs fold under it; otherwise the PR leads and its ticket folds under it.
+- Keep every field above even where the page does not show it: the page groups Jira items by `action` and sorts them by `priority`, and it folds tickets and PRs together by `tickets`. Jake's own ticket (Do the work) leads and its PRs fold under it; otherwise the PR leads and its ticket folds under it.
 - Every timestamp is ISO 8601 with a time zone. The page works out ages from them, so write no relative times.
-- Every open item fetched appears exactly once, under its source.
+- Every open item fetched appears exactly once, under its source, except the unassigned tickets dropped in step 2 and the PRs left out under GitHub action 7.
 - If the write fails because the version changed, `get` the document again, take its new version, and write once more.
 
 Done when the `set` succeeds.
