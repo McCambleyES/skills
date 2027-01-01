@@ -10,6 +10,15 @@ If the user passes a ticket reference, fetch it from the issue tracker and state
 
 Before changing anything, record the current commit as the **start point** (`git rev-parse HEAD`).
 
+While you work:
+
+- Make the smallest change that fully solves the problem. Fix the root cause, even if that takes a larger diff.
+- Don't refactor, rename or reformat unrelated code. Mention it instead.
+- Look for existing helpers and patterns before writing new ones.
+- Don't add abstractions, options or fallbacks the task doesn't need.
+- Extend existing tests where they fit. Add a new test for any new behavior or bug fix that isn't covered. Never weaken a test to pass.
+- Before finishing, review the diff and remove anything unnecessary.
+
 Call the Skill tool with "tdd" where possible, at pre-agreed seams.
 
 Run typechecking regularly, single test files regularly, and the full test suite once at the end.
